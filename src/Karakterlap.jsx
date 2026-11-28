@@ -6,7 +6,7 @@ import KarakterlapElsoOldal from "./KarakterlapElsoOldal";
 
 function Karakterlap({
   character, stage, onSaveSkills, onSaveEquipment, onSaveMagic, onStartCharacterEdit,
-  onFinalizeCharacterEdit, characterEditor, onChangeHealth, confirmLeaving,
+  onFinalizeCharacterEdit, characterEditor, onChangeHealth, confirmLeaving, equipmentKmMode,
 }) {
   const [activePage, setActivePage] = React.useState(1);
   const [editing, setEditing] = React.useState(false);
@@ -51,7 +51,7 @@ function Karakterlap({
       <p>Karakterlap • 1. oldal</p>
     </header>}
     {activePage === 2 && <header className="skills-reference-banner"><h1>KÁOSZ KALANDMESTER</h1></header>}
-    <div className="character-sheet-toolbar">
+    {activePage !== 3 && <div className="character-sheet-toolbar">
     <nav className="karakterlap-nav" aria-label="Karakterlap oldalai">
   {[activePage === 2 ? "Karakterlap I." : "Karakter", activePage <= 2 ? "Jártasságok" : "Képzettségek", "Felszerelés", "Mágia"].map((label, index) => (
     <button key={index} type="button" aria-label={label} aria-current={activePage === index + 1 ? "page" : undefined}
@@ -66,11 +66,13 @@ function Karakterlap({
       {editing && <button type="button" onClick={cancelEditing}>Mégse</button>}
     </div>
     </div>
+    }
     {activePage === 1 && <KarakterlapElsoOldal character={character} stage={stage}
       edit={editing ? characterEditor : null} onChangeHealth={onChangeHealth} />}
     {activePage === 2 && <Jartassagok ref={editor} character={character} onSave={onSaveSkills} />}
     {activePage === 3 && (
-      <Felszereles ref={editor} character={character} onSave={onSaveEquipment} />
+      <Felszereles ref={editor} character={character} onSave={onSaveEquipment}
+        onNavigate={openPage} kmMode={equipmentKmMode} />
     )}
     {activePage === 4 && (
       <Magia ref={editor} character={character} onSave={onSaveMagic} />

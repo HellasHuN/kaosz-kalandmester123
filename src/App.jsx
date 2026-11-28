@@ -171,11 +171,11 @@ function CreationSection({ Editor, character, onSave }) {
         <button type="button" onClick={() => { editor.current.cancel(); setEditing(false); }}>Mégse</button>
       </>}
     </div>
-    <Editor ref={editor} character={character} onSave={(_, value) => onSave(value)} />
+    <Editor ref={editor} character={character} onSave={(_, value) => onSave(value)} managedEditing />
   </>;
 }
 
-function App() {
+function App({ equipmentKmMode = false }) {
   const [race, setRace] = useState("");
   const [subrace, setSubrace] = useState("");
   const [selectedRacialAbilities, setSelectedRacialAbilities] = useState([]);
@@ -702,9 +702,9 @@ ancestry: JSON.parse(JSON.stringify(ancestry)),
     ));
   }
 
-  function saveEquipment(character, equipment) {
+  function saveEquipment(character, equipment, { kmMode = false } = {}) {
     setSavedCharacters((previous) => previous.map((saved) =>
-      saved === character ? { ...saved, equipment } : saved
+      saved === character ? { ...saved, equipment, ...(equipmentKmMode && kmMode && { gmOverrides: true }) } : saved
     ));
   }
 
@@ -1456,6 +1456,7 @@ setAncestry((previous) => ({
               ? getAncestryAgeLimits(selectedCharacter.ancestry) : ageLimits[selectedCharacter?.race])}
             onSaveSkills={saveSkills}
             onSaveEquipment={saveEquipment} onSaveMagic={saveMagic}
+            equipmentKmMode={equipmentKmMode}
             onStartCharacterEdit={() => loadCharacter(selectedCharacter)}
             onFinalizeCharacterEdit={() => !characterFieldsChanged || saveCharacter({ notify: false })}
             onChangeHealth={(amount) => updateHealth(selectedCharacterId, amount)}

@@ -1,289 +1,280 @@
-import { useEffect, useId, useImperativeHandle, useRef, useState } from "react";
+import { useImperativeHandle, useRef, useState } from "react";
+import { armorProtection } from "./felszereltVert.js";
+import { characterSpeed } from "./gyorsasag.js";
+import { withEffectiveStrength } from "./karakterFoeertekek.js";
+import { maxHealth } from "./eletero.js";
 import { felszereles, felszerelesTipusok } from "./felszerelesAdatok.js";
+import { catalog, formatStat, labels, variableStats } from "./felszerelesSzerkesztes.js";
+import { equipmentMass, filterRows, inventoryRows, unitMass, validateEntry, zoneNames, zones } from "./equipment/inventory.js";
+import weapon from "./equipment/art/weapon.webp";
+import armor from "./equipment/art/armor.webp";
+import shield from "./equipment/art/shield.webp";
+import gear from "./equipment/art/gear.webp";
+import dagger from "./equipment/art/dagger.webp";
+import torch from "./equipment/art/torch.webp";
+import figure from "./equipment/art/figure.webp";
+import "./equipment/equipment.css";
 
-const emptyEquipment = { items: [], notes: "" };
-const catalog = new Map(felszereles.map((item) => [item.id, item]));
-const labels = {
-  speed: "Gyorsaság", preparation: "Előkészítés (szegmens)", strength: "Erő",
-  rangeM: "Lőtáv (m)", massKg: "Tömeg (kg)", armorLevel: "Vértszint", protection: "Védett testrész",
-  speedModifier: "GyM", minDamageSp: "Minimális sebzés (Sp)",
-  conditionalStrength: "Feltételes fegyvererő", meleeSpeedModifier: "Közelharci GyM",
-  oneHandMinStrength: "Egykezes használathoz szükséges Erő", requiredStrength: "Szükséges Erő",
-};
-const numberFormat = new Intl.NumberFormat("hu-HU");
+const images = { weapon, armor, shield, gear };
+const symbols = { all: "✥", weapon: "⚔", armor: "◈", shield: "⛨", gear: "◉" };
+const categoryNames = { all: "Összes", ...felszerelesTipusok };
+const rulebook = "https://www.fantasycentrum.hu/old/CHERUBION/kaosz_szerepjatek.pdf";
+const massText = (value) => value == null ? "—" : `${formatStat(value)} kg`;
 
-function formatStat(value) {
-  return typeof value === "number" ? numberFormat.format(value) : value;
+const itemArt = { tor: dagger, "gear-faklya": torch };
+
+function Art({ kind, itemId, className = "" }) {
+  return <img className={`eq-art ${className}`} src={itemArt[itemId] ?? images[kind] ?? gear} alt="" />;
 }
 
-function readEquipment(equipment = emptyEquipment) {
-  if (Array.isArray(equipment.items)) return equipment;
-
-  return {
-    ...equipment,
-    items: Object.entries(equipment.items ?? {}).map(([catalogId, quantity]) => ({
-      id: catalogId, catalogId, quantity, values: {},
-    })),
-  };
+function Heading({ icon, title, children }) {
+  return <header className="eq-section-heading"><h2><span aria-hidden="true">{icon}</span> {title}</h2>{children}</header>;
 }
 
-function variableStats(item) {
-  return Object.entries(item?.stats ?? {}).filter(([, value]) => Array.isArray(value));
-}
-
-function statOptions(min, max, currentValue) {
-  const values = [min, ...Array.from(
-    { length: Math.max(0, Math.ceil(max) - Math.floor(min) - 1) },
-    (_, index) => Math.floor(min) + index + 1
-  ), max];
-
-  // Earlier versions accepted fractional weights. Keep the saved value selectable.
-  const current = Number(currentValue);
-  if (currentValue != null && currentValue !== "" && current >= min && current <= max) {
-    values.push(current);
-  }
-  return [...new Set(values)].sort((first, second) => first - second);
-}
-
-function equipmentDetails(item, entry) {
-  const stats = Object.entries(item.stats ?? {}).map(([key, value]) =>
-    `${labels[key]}: ${Array.isArray(value)
-      ? (entry ? formatStat(entry.values[key] ?? "Pontosítandó") : value.map(formatStat).join("–"))
-      : formatStat(value)}`
-  );
-  const enteredMass = entry?.values.massKg;
-  const mass = enteredMass != null && enteredMass !== "" ? Number(enteredMass) : item.stats?.massKg;
-  if (typeof mass === "number" && Number(entry?.quantity) > 1) {
-    stats.push(`Össztömeg: ${formatStat(mass * Number(entry.quantity))} kg`);
-  }
-  return stats.join(" · ") || "—";
-}
-
-export default function Felszereles({ character, onSave, ref }) {
-  const searchId = useId();
-  const [query, setQuery] = useState("");
+export default function Felszereles({ character, onSave, ref, onNavigate, managedEditing = false, kmMode = false }) {
   const [draft, setDraft] = useState(null);
-  const [newEntryId, setNewEntryId] = useState(null);
-  const newStatInput = useRef(null);
-
-  useEffect(() => {
-    newStatInput.current?.focus();
-  }, [newEntryId]);
-
-  const saved = readEquipment(character.equipment);
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("all");
+  const [possession, setPossession] = useState("all");
+  const [sort, setSort] = useState("default");
+  const [filters, setFilters] = useState(false);
+  const [panel, setPanel] = useState(null);
+  const [form, setForm] = useState(null);
+  const [error, setError] = useState("");
+  const dialog = useRef(null);
+  const originalRows = inventoryRows(character.equipment);
+  const rows = draft?.items ?? originalRows;
+  const active = rows.filter(row => row.equipped === true);
+  const visible = filterRows(rows, search, kind, possession, sort);
   const editing = draft !== null;
-  const current = draft ?? saved;
-  const search = query.trim().toLocaleLowerCase("hu");
-  const matchesSearch = (item) =>
-    `${item.name} ${felszerelesTipusok[item.kind] ?? ""}`.toLocaleLowerCase("hu").includes(search);
-  const choices = felszereles.filter(matchesSearch);
-  const rows = current.items.map((entry) => ({
-    entry,
-    item: catalog.get(entry.catalogId) ?? { name: entry.catalogId },
-  })).filter(({ item }) => editing || matchesSearch(item));
-  const needsDetails = current.items.some((entry) =>
-    variableStats(catalog.get(entry.catalogId)).some(([key]) => entry.values[key] == null || entry.values[key] === ""));
+  const mass = equipmentMass(rows);
+  const equipment = { ...character.equipment, items: rows };
+  const defense = armorProtection(draft ?? character.equipment, zoneNames);
+  const speed = characterSpeed(withEffectiveStrength({ ...character, equipment: draft ?? character.equipment }));
+  const health = maxHealth(character);
+  const selected = rows.find(row => row.id === panel?.id);
+  const selectedItem = catalog.get(selected?.catalogId ?? panel?.catalogId);
+  const formItem = catalog.get(form?.catalogId);
+  const knownMass = `${mass.incomplete ? "≥ " : ""}${massText(mass.total)}`;
+  const covered = zoneNames.filter(zone => defense.protection[zone].covered).length;
 
-  function addItem(catalogId) {
-    const entry = {
-      id: crypto.randomUUID(), catalogId, quantity: 1, values: {},
-      ...(catalog.get(catalogId)?.kind === "armor" && { equipped: false }),
-    };
-    setDraft((previous) => ({ ...previous, items: [...previous.items, entry] }));
-    setNewEntryId(entry.id);
+  function openPanel(next) {
+    setPanel(next);
+    if (!dialog.current.open) dialog.current.showModal();
   }
 
-  function updateItem(id, update) {
-    setDraft((previous) => ({
-      ...previous,
-      items: previous.items.map((entry) => entry.id === id ? update(entry) : entry),
-    }));
+  function start() {
+    setDraft({ ...character.equipment, notes: character.equipment?.notes ?? "", items: originalRows });
+    setError("");
   }
 
-  function removeItem(id) {
-    setDraft((previous) => ({ ...previous, items: previous.items.filter((entry) => entry.id !== id) }));
-  }
-
-  function closeEditor() {
+  function cancel() {
     setDraft(null);
-    setQuery("");
-    setNewEntryId(null);
+    setForm(null);
+    setError("");
   }
 
   function save() {
-    if (JSON.stringify(draft) === JSON.stringify(saved)) {
-      closeEditor();
-      return true;
-    }
-    const items = [];
-    for (const entry of draft.items) {
-      const quantity = Number(entry.quantity);
-      if (!Number.isSafeInteger(quantity) || quantity < 1) {
-        window.alert("A felszerelés darabszáma pozitív egész szám legyen.");
-        return false;
-      }
-
-      const values = { ...entry.values };
-      for (const [key, [min, max]] of variableStats(catalog.get(entry.catalogId))) {
-        const raw = values[key];
-        const value = Number(raw);
-        if (raw == null || raw === "" || !Number.isFinite(value) || value < min || value > max ||
-            (key !== "massKg" && !Number.isInteger(value))) {
-          window.alert("Add meg a tárgy minden pontosítandó értékét a megengedett tartományból.");
-          return false;
-        }
-        values[key] = value;
-      }
-      items.push({ ...entry, quantity, values });
-    }
-    onSave(character, { ...draft, items });
-    closeEditor();
+    if (!editing || form) return false;
+    if (onSave(character, draft, { kmMode }) === false) return false;
+    cancel();
     return true;
   }
+  useImperativeHandle(ref, () => ({ start, save, cancel }));
 
-  useImperativeHandle(ref, () => ({
-    start: () => { setQuery(""); setDraft(saved); },
-    save,
-    cancel: closeEditor,
-  }));
+  function replaceItems(items) {
+    setDraft({ ...draft, items });
+  }
 
-  return (
-    <section className="panel equipment-panel" data-unsaved={editing && JSON.stringify(draft) !== JSON.stringify(saved)}>
-      <h2>Felszerelés és egyéb adatok</h2>
-      <p>{character.name}</p>
-      {needsDetails && <p>A pontosítandó értékeket szerkesztéskor kell megadni a mentéshez.</p>}
-      <form onSubmit={(event) => event.preventDefault()}>
-        {!editing && (
-          <>
-            <label htmlFor={searchId}>Keresés a felszerelésben</label>
-            <input id={searchId} type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-          </>
-        )}
-        {rows.length ? (
-          <div className="skills-table-container">
-            <table className="skills-table">
-              <thead>
-                <tr>
-                  <th scope="col">Tárgy</th>
-                  <th scope="col">Típus</th>
-                  <th scope="col">Darab</th>
-                  <th scope="col">Tulajdonságok</th>
-                  <th scope="col">Könyv szerinti ár</th>
-                  <th scope="col">Viselés</th>
-                  {editing && <th scope="col">Eltávolítás</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ item, entry }) => (
-                  <tr key={entry.id}>
-                    <th scope="row">{item.name}</th>
-                    <td>{felszerelesTipusok[item.kind] ?? "—"}</td>
-                    <td>
-                      {editing ? (
-                        <input
-                          aria-label={`${item.name} darabszáma`}
-                          type="number" min="1" max={Number.MAX_SAFE_INTEGER} step="1" required
-                          value={entry.quantity}
-                          onChange={(event) => {
-                            const quantity = event.target.value;
-                            updateItem(entry.id, (current) => ({ ...current, quantity }));
-                          }}
-                        />
-                      ) : entry.quantity}
-                    </td>
-                    <td>
-                      {equipmentDetails(item, entry)}
-                      {editing && variableStats(item).map(([key, [min, max]], index) => (
-                        <label className="equipment-stat" key={key}>
-                          {labels[key]} ({formatStat(min)}–{formatStat(max)})
-                          <select
-                            ref={entry.id === newEntryId && index === 0 ? newStatInput : undefined}
-                            required
-                            value={entry.values[key] ?? ""}
-                            onChange={(event) => {
-                              const value = event.target.value;
-                              updateItem(entry.id, (current) => ({
-                                ...current, values: { ...current.values, [key]: value },
-                              }));
-                            }}
-                          >
-                            <option value="" disabled>Válassz értéket!</option>
-                            {statOptions(min, max, key === "massKg"
-                              ? saved.items.find((item) => item.id === entry.id)?.values[key]
-                              : undefined)
-                              .map((value) => <option key={value} value={value}>{formatStat(value)}</option>)}
-                          </select>
-                        </label>
-                      ))}
-                    </td>
-                    <td>{item.price ?? "—"}</td>
-                    <td>{item.kind !== "armor" ? "—" : editing ? (
-                      <label className="magic-checkbox">
-                        <input type="checkbox" checked={entry.equipped === true}
-                          onChange={(event) => {
-                            const equipped = event.target.checked;
-                            updateItem(entry.id, (current) => ({ ...current, equipped }));
-                          }} />
-                        Viseli
-                      </label>
-                    ) : entry.equipped === true ? <strong className="equipment-worn">Viseli</strong>
-                      : entry.equipped === false ? "Levett vért" : "Viselés nincs jelölve"}</td>
-                    {editing && (
-                      <td>
-                        <button className="skills-remove" type="button" aria-label={`${item.name} eltávolítása`} onClick={() => removeItem(entry.id)}>×</button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <p>{!editing && search ? "Nincs találat." : "Nincs felvett felszerelés."}</p>}
-        {editing && (
-          <>
-            <label htmlFor={searchId}>Új tárgy keresése név vagy típus alapján</label>
-            <input
-              id={searchId}
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
-            />
-            {search && (choices.length ? (
-              <div className="skills-table-container equipment-results">
-                <table className="skills-table">
-                  <thead><tr><th scope="col">Tárgy</th><th scope="col">Típus</th><th scope="col">Tulajdonságok</th><th scope="col">Könyv szerinti ár</th><th scope="col">Felvétel</th></tr></thead>
-                  <tbody>
-                    {choices.map((item) => (
-                      <tr key={item.id}>
-                        <th scope="row">{item.name}</th>
-                        <td>{felszerelesTipusok[item.kind]}</td>
-                        <td>{equipmentDetails(item)}</td>
-                        <td>{item.price ?? "—"}</td>
-                        <td><button type="button" aria-label={`${item.name} hozzáadása`} onClick={() => addItem(item.id)}>Hozzáadás</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : <p>Nincs felvehető találat.</p>)}
-          </>
-        )}
-        <h3>Egyéb adatok</h3>
-        {editing ? (
-          <>
-            <label htmlFor={`${searchId}-notes`}>Megjegyzések</label>
-            <textarea id={`${searchId}-notes`} rows="3" value={current.notes} onChange={(event) => {
-              const notes = event.target.value;
-              setDraft((previous) => ({ ...previous, notes }));
-            }} />
-          </>
-        ) : (
-          <>
-            <p className="equipment-notes">{current.notes || "Nincs megjegyzés."}</p>
-          </>
-        )}
-      </form>
+  function editRow(row) {
+    setForm({ ...row });
+    setError("");
+    dialog.current.close();
+    document.getElementById("eq-editor")?.scrollIntoView({ block: "nearest" });
+  }
+
+  function submitEntry(event) {
+    event.preventDefault();
+    if (!editing || !form?.catalogId) return;
+    const previous = originalRows.find(row => row.id === form.id);
+    const problem = validateEntry(form, { kmMode, previous: character.gmOverrides ? previous : undefined });
+    setError(problem);
+    if (problem) return;
+    const row = { ...form, quantity: Number(form.quantity), id: form.id ?? crypto.randomUUID() };
+    replaceItems(form.id == null ? [...rows, row] : rows.map(item => item.id === form.id ? row : item));
+    setForm(null);
+  }
+
+  function rowList(entries, empty) {
+    return entries.length ? <ul className="eq-list">{entries.map(row => {
+      const item = catalog.get(row.catalogId);
+      const weight = unitMass(row);
+      return <li key={row.id}>
+        <button type="button" className="eq-row-title" onClick={() => openPanel({ type: "item", id: row.id })}>
+          <Art kind={item?.kind} itemId={item?.id} />
+          <span><strong>{item?.name ?? row.catalogId} {row.equipped && <b className="eq-star" aria-label="Viselt">★</b>}</strong>
+            <small>{categoryNames[item?.kind] ?? "Régi bejegyzés"}</small></span>
+        </button>
+        <span className="eq-quantity">× {row.quantity}</span>
+        <span className="eq-row-weight">{massText(weight)}{weight != null && Number(row.quantity) > 1 && <small>{massText(weight * Number(row.quantity))} összesen</small>}</span>
+        <span className="eq-row-note">{row.note || "—"}</span>
+        {editing && <div className="eq-row-actions">
+          <button type="button" aria-label={`Szerkesztés: ${item?.name ?? row.catalogId}`} onClick={() => editRow(row)}>✎</button>
+          <button type="button" aria-label={`Eltávolítás: ${item?.name ?? row.catalogId}`} onClick={() => openPanel({ type: "remove", id: row.id })}>⌫</button>
+        </div>}
+      </li>;
+    })}</ul> : <p className="eq-empty">{empty}</p>;
+  }
+
+  function armorSummary(zone) {
+    const info = defense.protection[zone];
+    return info.covered ? [...info.levels, ...(info.unknown ? ["?"] : [])].join(" / ") : "—";
+  }
+
+  return <section className="eq-shell" aria-label="Felszerelés kezelése" data-unsaved={editing ? "true" : undefined}>
+    <header className="eq-masthead">
+      <button type="button" onClick={() => openPanel({ type: "catalog" })} aria-label="Felszereléskatalógus">◫</button>
+      <h1>Felszerelés</h1>
+      <button type="button" onClick={() => openPanel({ type: "help" })} aria-label="Súgó">?</button>
+    </header>
+    <div className="eq-intro">
+      <Art kind="gear" />
+      <div><h2>Káosz szerepjáték — Felszerelés</h2><p>{character.name} · Felszerelés kezelése, tulajdonságok és állapot</p></div>
+      <button type="button" onClick={() => openPanel({ type: "catalog" })}>⇄ Kódex</button>
+    </div>
+    <div className="eq-metrics">
+      <button type="button" onClick={() => openPanel({ type: "weight" })}><strong>◉</strong><span>Teher<b>{knownMass}</b></span></button>
+      <button type="button" onClick={() => openPanel({ type: "armor", zone: "Mellkas" })}><strong>⛨</strong><span>Védelem<b>{covered}/{zones.length} zóna</b></span></button>
+      <button type="button" onClick={() => openPanel({ type: "weight" })}><strong>♟</strong><span>Gyorsaság<b>{speed.value ?? "—"}</b></span></button>
+      <div><strong>♥</strong><span>Életerő<b>{character.currentFp ?? health} / {health} Fp</b></span></div>
+    </div>
+    <nav className="eq-categories" aria-label="Felszerelési kategóriák">
+      {Object.entries(categoryNames).map(([key, name]) => <button type="button" key={key}
+        aria-pressed={kind === key} onClick={() => setKind(key)}><span>{symbols[key]}</span> {name}</button>)}
+    </nav>
+    <div className="eq-controls">
+      <div className="eq-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Felszerelés keresése" placeholder="Felszerelés keresése…" value={search} onChange={event => setSearch(event.target.value)} />
+        <button type="button" disabled={!search} onClick={() => setSearch("")} aria-label="Keresés törlése">×</button></div>
+      <button type="button" aria-expanded={filters} onClick={() => setFilters(!filters)}>⚱ Szűrő</button>
+      <div className="eq-possession" role="group" aria-label="Birtoklás">
+        {[["all", "Mind"], ["owned", "Tartalék"], ["worn", "Viselt"]].map(([value, label]) =>
+          <button type="button" key={value} aria-pressed={possession === value} onClick={() => setPossession(value)}>{label}</button>)}
+      </div>
+    </div>
+    {filters && <div className="eq-filter"><label>Rendezés <select value={sort} onChange={event => setSort(event.target.value)}>
+      <option value="default">Mentési sorrend</option><option value="name">Név szerint</option>
+      <option value="mass">Tömeg szerint</option><option value="quantity">Mennyiség szerint</option>
+    </select></label></div>}
+    <section className="eq-block" id="eq-editor">
+      <Heading icon="✦" title="Felszerelés hozzáadása / szerkesztése"><span>{editing ? (kmMode ? "KM-szerkesztés" : "Szerkesztés") : "Megtekintés"}</span></Heading>
+      <div className="eq-edit">
+        <Art kind={formItem?.kind ?? "weapon"} itemId={formItem?.id} className="eq-edit-art" />
+        {!editing ? <div className="eq-edit-start"><p>A készlet megtekinthető. A módosításokat mentés előtt ellenőrizheted.</p>
+          {!managedEditing && <button type="button" className="eq-red" onClick={start}>✎ Szerkesztés indítása</button>}</div> : <>
+          {form ? <form className="eq-form" onSubmit={submitEntry}>
+            <label>Tárgy <select required disabled={form.id != null} value={form.catalogId}
+              onChange={event => setForm({ ...form, catalogId: event.target.value, values: {} })}>
+              <option value="">Válassz a katalógusból</option>
+              {form.catalogId && !formItem && <option value={form.catalogId}>{form.catalogId}</option>}
+              {Object.entries(felszerelesTipusok).map(([key, label]) => <optgroup key={key} label={label}>
+                {felszereles.filter(item => item.kind === key).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </optgroup>)}
+            </select></label>
+            <label>Mennyiség <span className="eq-stepper">
+              <button type="button" aria-label="Mennyiség csökkentése" disabled={Number(form.quantity) <= 1} onClick={() => setForm({ ...form, quantity: Number(form.quantity) - 1 })}>−</button>
+              <input type="number" min="1" step="1" required value={form.quantity} onChange={event => setForm({ ...form, quantity: event.target.value })} />
+              <button type="button" aria-label="Mennyiség növelése" onClick={() => setForm({ ...form, quantity: Number(form.quantity) + 1 })}>+</button>
+            </span></label>
+            {variableStats(formItem).map(([key, [min, max]]) => <label key={key}>{labels[key] ?? key} <small>({formatStat(min)}–{formatStat(max)})</small>
+              <input type="number" inputMode="decimal" step="any" value={form.values?.[key] ?? ""} onChange={event => setForm({
+                ...form, values: { ...form.values, [key]: event.target.value === "" ? null : Number(event.target.value) },
+              })} /></label>)}
+            <label className="eq-wide">Megjegyzés <input value={form.note ?? ""} onChange={event => setForm({ ...form, note: event.target.value })} /></label>
+            {error && <p className="eq-wide" role="alert">{error}</p>}
+            <div className="eq-wide eq-actions"><button type="submit" className="eq-red">{form.id == null ? "+ Hozzáadás" : "Alkalmazás"}</button>
+              <button type="button" onClick={() => { setForm(null); setError(""); }}>Mégse</button></div>
+          </form> : <div className="eq-edit-start">
+            <button type="button" className="eq-red" onClick={() => setForm({ catalogId: "", quantity: 1, values: {}, equipped: false })}>+ Új tárgy</button>
+            <label>Készlet megjegyzése <input value={draft.notes} onChange={event => setDraft({ ...draft, notes: event.target.value })} /></label>
+          </div>}
+        </>}
+      </div>
+      {editing && !managedEditing && <div className="eq-save eq-actions">
+        <button type="button" className="eq-red" disabled={!!form} onClick={save}>Készlet mentése</button>
+        <button type="button" onClick={() => { if (window.confirm("Elveted a felszerelés módosításait?")) cancel(); }}>Szerkesztés elvetése</button>
+      </div>}
     </section>
-  );
+    <section className="eq-block">
+      <Heading icon="♜" title="Jelenleg viselt felszerelés"><button type="button" onClick={() => openPanel({ type: "armor", zone: "Mellkas" })}>⛨ Testzónák</button></Heading>
+      {rowList(active, "Nincs viselt felszerelés.")}
+    </section>
+    <section className="eq-block">
+      <Heading icon="▣" title="Felszereléslista"><span>{visible.length} tétel · Össztömeg: {knownMass}</span></Heading>
+      {rowList(visible, "Nincs megjeleníthető tárgy.")}
+      {!editing && character.equipment?.notes && <p className="eq-empty">{character.equipment.notes}</p>}
+    </section>
+    {onNavigate && <nav className="eq-footer" aria-label="Karakterlap oldalai">
+      {[["♙", "Általános", 1], ["⚔", "Jártasságok", 2], ["◫", "Mágia", 4], ["▣", "Felszerelés", 3], ["⚙", "Egyéb", null]].map(([icon, title, page]) =>
+        <button type="button" key={title} aria-current={page === 3 ? "page" : undefined}
+          onClick={() => page == null ? openPanel({ type: "help" }) : onNavigate(page)}><b aria-hidden="true">{icon}</b>{title}</button>)}
+    </nav>}
+    <dialog ref={dialog} className="eq-dialog" onClose={() => setPanel(null)} aria-label="Felszerelés panel">
+      <header className="eq-dialog-header"><h2>{panel?.type === "item" ? selectedItem?.name ?? selected?.catalogId :
+        ({ catalog: "Felszereléskódex", help: "Felszerelés súgó", armor: "Páncélzat és testzónák", weight: "Terhelés és gyorsaság", remove: "Tárgy eltávolítása" })[panel?.type]}</h2>
+        <form method="dialog"><button aria-label="Panel bezárása">×</button></form></header>
+      {panel?.type === "catalog" && <ul className="eq-catalog">
+        {felszereles.map(item => <li key={item.id}><button type="button" onClick={() => openPanel({ type: "item", catalogId: item.id })}>
+          <Art kind={item.kind} itemId={item.id} /><span>{item.name}<small>{categoryNames[item.kind]}</small></span></button></li>)}
+      </ul>}
+      {panel?.type === "item" && <div className="eq-detail">
+        <Art kind={selectedItem?.kind} itemId={selectedItem?.id} />
+        <dl>
+          <dt>Kategória</dt><dd>{categoryNames[selectedItem?.kind] ?? "Régi bejegyzés"}</dd>
+          <dt>Ár</dt><dd>{selectedItem?.price ?? "—"}</dd>
+          {selectedItem?.description && <><dt>Leírás</dt><dd>{selectedItem.description}</dd></>}
+          {selected && <><dt>Mennyiség</dt><dd>{selected.quantity}</dd><dt>Egyedi tömeg</dt><dd>{massText(unitMass(selected))}</dd>
+            <dt>Viselés</dt><dd>{selected.equipped === true ? "Viselt" : selected.equipped === false ? "Tartalék" : "Nincs rögzítve"}</dd>
+            {selected.note && <><dt>Megjegyzés</dt><dd>{selected.note}</dd></>}</>}
+          {Object.entries(selectedItem?.stats ?? {}).map(([key, value]) => <div key={key}>
+            <dt>{labels[key] ?? key}</dt><dd>{Array.isArray(value)
+              ? `${value.map(formatStat).join("–")}${selected?.values?.[key] != null ? ` · Rögzítve: ${formatStat(selected.values[key])}` : ""}`
+              : formatStat(value)}</dd></div>)}
+        </dl>
+        {editing && selected && <div className="eq-actions">
+          <button type="button" className="eq-red" onClick={() => editRow(selected)}>Szerkesztés</button>
+          {["weapon", "armor", "shield"].includes(selectedItem?.kind) && <button type="button" onClick={() => {
+            replaceItems(rows.map(row => row.id === selected.id ? { ...row, equipped: row.equipped !== true } : row));
+          }}>{selected.equipped === true ? "Levétel" : "Használatba vétel"}</button>}
+        </div>}
+      </div>}
+      {panel?.type === "armor" && <div className="eq-armor-panel">
+        <div className="eq-figure"><img src={figure} alt="Páncélos alak elölnézetben" />
+          {zones.map(([zone, x, y]) => <button type="button" key={zone} aria-label={`${zone}: ${armorSummary(zone)}`}
+            aria-pressed={panel.zone === zone} style={{ left: `${x}%`, top: `${y}%` }} onClick={() => setPanel({ ...panel, zone })}>•</button>)}</div>
+        <div className="eq-zone-buttons">{zoneNames.map(zone => <button type="button" key={zone} aria-pressed={panel.zone === zone}
+          onClick={() => setPanel({ ...panel, zone })}>{zone} · {armorSummary(zone)}</button>)}</div>
+        <h3>{panel.zone} · {armorSummary(panel.zone)}</h3>
+        {rowList(active.filter(row => armorProtection({ items: [row] }, zoneNames).protection[panel.zone]?.covered), "Nincs rögzített vért ezen a zónán.")}
+        {(defense.unknownEquipment || defense.unknownCoverage || defense.unknownLevel) &&
+          <p>A védelem részben bizonytalan. A viselés, a lefedettség vagy a vértszint pontosítandó.</p>}
+      </div>}
+      {panel?.type === "weight" && <div className="eq-text-panel">
+        <p>Ismert felszereléstömeg <strong>{massText(mass.total)}</strong></p>
+        <p>Szabály szerinti gyorsaság <strong>{speed.value ?? "—"}</strong></p>
+        {mass.incomplete && <p>A teljes tömeghez egyes tárgyak súlyadata hiányzik.</p>}
+        {speed.reason && <p>{speed.reason}</p>}
+      </div>}
+      {panel?.type === "help" && <div className="eq-text-panel">
+        <p>Válassz tárgyat az adatlap megnyitásához. A készlet szerkesztésekor a változások a mentés gombbal rögzíthetők.</p>
+        <p>A hiányzó katalógusadatokat és a nyitott szabályértelmezéseket további egyeztetésre jelöljük.</p>
+        <a href={rulebook} target="_blank" rel="noreferrer">Hivatalos KÁOSZ alapkönyv</a>
+      </div>}
+      {panel?.type === "remove" && <div className="eq-text-panel"><p>Eltávolítod a készletből ezt a tételt? <strong>{selectedItem?.name ?? selected?.catalogId}</strong></p>
+        <div className="eq-actions"><button type="button" className="eq-red" onClick={() => {
+          if (editing && selected) replaceItems(rows.filter(row => row.id !== selected.id));
+          if (form?.id === selected?.id) setForm(null);
+          dialog.current.close();
+        }}>Eltávolítás megerősítése</button><button type="button" onClick={() => dialog.current.close()}>Mégse</button></div></div>}
+    </dialog>
+  </section>;
 }
