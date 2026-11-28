@@ -1452,25 +1452,15 @@ setAncestry((previous) => ({
         {page === "karakterlap" && (
           <Karakterlap key={selectedCharacterId}
             character={selectedCharacter}
-            stage={ageStage(selectedCharacter?.age, selectedCharacter?.ancestry?.parents?.length === 2
-              ? getAncestryAgeLimits(selectedCharacter.ancestry) : ageLimits[selectedCharacter?.race])}
             onSaveSkills={saveSkills}
             onSaveEquipment={saveEquipment} onSaveMagic={saveMagic}
-            onStartCharacterEdit={() => loadCharacter(selectedCharacter)}
-            onFinalizeCharacterEdit={() => !characterFieldsChanged || saveCharacter({ notify: false })}
             onChangeHealth={(amount) => updateHealth(selectedCharacterId, amount)}
-            characterEditor={{
-              changed: characterFieldsChanged,
-              stats, adjustments, limits, remaining, stage, notes, setNotes,
-              changeStat, changeAdjustment,
-              name: <input aria-label="Karakter neve" value={name} onChange={(event) => setName(event.target.value)} />,
-              religion: <VallasValaszto value={religion} original={creationFields(selectedCharacter).religion} onChange={setReligion} />,
-              race: renderRaceSelector(),
-              age: race && calculatedAgeLimits ? renderAgeSelector() : null,
-              ancestry: isHalfBlood ? renderAncestryFields() : null,
-              ageOptions: renderAgePointOptions(),
-              renderTraits,
-            }}
+            saveBlocked={saveBlocked}
+            onLibrary={() => navigate("karakterek", null)}
+            onHome={() => navigate("fomenu", null)}
+            onSaveProfile={({ profile, ...fields }) => setSavedCharacters((previous) =>
+              previous.map((saved) => saved.id === selectedCharacterId
+                ? { ...saved, ...fields, ...(profile && { profile: { ...saved.profile, ...profile } }) } : saved))}
             confirmLeaving={confirmLeaving}
           />
         )}
