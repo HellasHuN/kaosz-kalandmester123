@@ -45,13 +45,12 @@ function Karakterlap({
   }
 
   return (
-    <div className={activePage === 1 ? "parchment-page" : activePage === 2 ? "skills-reference-page" : undefined}>
+    <div className={activePage === 1 ? "parchment-page" : activePage === 2 ? "kaosz-skills-page" : undefined}>
     {activePage === 1 && <header className="parchment-banner">
       <h1>KÁOSZ KALANDMESTER</h1>
       <p>Karakterlap • 1. oldal</p>
     </header>}
-    {activePage === 2 && <header className="skills-reference-banner"><h1>KÁOSZ KALANDMESTER</h1></header>}
-    <div className="character-sheet-toolbar">
+    {activePage !== 2 && <div className="character-sheet-toolbar">
     <nav className="karakterlap-nav" aria-label="Karakterlap oldalai">
   {[activePage === 2 ? "Karakterlap I." : "Karakter", activePage <= 2 ? "Jártasságok" : "Képzettségek", "Felszerelés", "Mágia"].map((label, index) => (
     <button key={index} type="button" aria-label={label} aria-current={activePage === index + 1 ? "page" : undefined}
@@ -66,9 +65,10 @@ function Karakterlap({
       {editing && <button type="button" onClick={cancelEditing}>Mégse</button>}
     </div>
     </div>
+    }
     {activePage === 1 && <KarakterlapElsoOldal character={character} stage={stage}
       edit={editing ? characterEditor : null} onChangeHealth={onChangeHealth} />}
-    {activePage === 2 && <Jartassagok ref={editor} character={character} onSave={onSaveSkills} />}
+    {activePage === 2 && <Jartassagok character={character} onSave={onSaveSkills} onNavigate={openPage} />}
     {activePage === 3 && (
       <Felszereles ref={editor} character={character} onSave={onSaveEquipment} />
     )}
