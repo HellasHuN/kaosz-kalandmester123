@@ -5,4 +5,5 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: './',
   plugins: [react()],
+  build: { rolldownOptions: { input: { main: 'index.html', alabastrom: 'alabastrom.html' } } },
 })
