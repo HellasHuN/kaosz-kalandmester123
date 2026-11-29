@@ -7,6 +7,10 @@ import { codexEdition, editionArtwork } from "./codexEditions.js";
 import { adjudicateCast, canGrantFormula, catalog, castPreview, codexOrder, codexStatus, getRows, grantFormula,
   initialMage, requestFormula, resolveCast } from "./workshop.js";
 import book from "./independent-assets/open-grimoire.webp";
+import userIcon from "./sheet-theme/user-round.svg";
+import skillsIcon from "./sheet-theme/swords.svg";
+import equipmentIcon from "./sheet-theme/backpack.svg";
+import magicIcon from "./sheet-theme/book-open.svg";
 import "./MagicWorkshop.css";
 
 const storageKey = "kaosz:magic-workshop:1";
@@ -38,10 +42,15 @@ function rollPercentile() {
 
 const sheetPages = ["Karakter", "Jártasságok", "Felszerelés", "Mágia"];
 
+const navigationIcons = [userIcon, skillsIcon, equipmentIcon, magicIcon];
+
 function SheetNavigation({ page }) {
   return <nav className="mw-bottom" aria-label="Karakterlap">
     {sheetPages.map((label, index) => <a key={label} href={index === 3 ? "./?magia" : `./?magia&lap=${index + 1}`}
-      aria-current={page === index + 1 ? "page" : undefined}>{label}</a>)}
+      aria-current={page === index + 1 ? "page" : undefined}>
+      <img src={navigationIcons[index]} alt="" />
+      <span>{index === 0 ? "Általános" : label}</span>
+    </a>)}
   </nav>;
 }
 
@@ -255,7 +264,7 @@ export default function MagicWorkshop() {
   }
 
   return <main className="mw">
-    <header className="mw-title"><span aria-hidden="true">❧</span><h1>Mágia</h1><span aria-hidden="true">❧</span></header>
+    <header className="mw-title"><h1>Mágia</h1></header>
     <section className="mw-hero">
       <img src={book} width="160" height="106" alt="" />
       <div><h2>{forms[form]}</h2><p>Választott kódex <strong>{codex}</strong></p><p>{character.name} · Tesztkarakter</p></div>
