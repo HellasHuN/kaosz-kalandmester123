@@ -236,3 +236,32 @@
   grid-auto-flow: row;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
 }
+
+.kn-preview-art, .kn-opening-ancestry {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: .75rem;
+  background: linear-gradient(#07101738, #071017b8), var(--ancestry-background) center / cover;
+}
+.kn-preview-art img, .kn-opening-ancestry img {
+  position: static;
+  width: min(100%, 17rem);
+  height: clamp(10rem, 29vw, 17rem);
+  object-fit: contain;
+}
+.kn-preview-content > h2 {
+  margin: .4rem 0 0;
+  text-align: center;
+  color: #ffe3a3;
+  overflow-wrap: anywhere;
+}
+.kn-opening-ancestry { margin-bottom: .75rem; }
+.kn-opening input[type="number"] {
+  width: 100%;
+  padding: .5rem;
+  border: 1px solid #92713e;
+  background: #0c131b;
+  color: #fff0cd;
+}

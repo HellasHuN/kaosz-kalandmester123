@@ -33,11 +33,7 @@ async function verify(page, width) {
   await button("Életben marad").click();
   await page.getByRole("dialog", { name: "Búcsú a kaland végén" }).waitFor();
   await button("Bezárás").click();
-  await button("Karakterbetöltés").click();
-  await button("Kaland megnyitása").click();
-  await heading("Kaland kezdete").waitFor();
-  await fit();
-  await button("Kalandmester mód").click();
+  await button("Kalandmester").click();
   await heading("Kalandmesteri irányítópult").waitFor();
   await fit();
   await photo("kalandmester");

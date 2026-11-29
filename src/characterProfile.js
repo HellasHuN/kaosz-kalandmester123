@@ -1,5 +1,5 @@
 export const profileFields = [
-  ["birthplace", "Származási hely"], ["heightCm", "Magasság", "cm"], ["weightKg", "Testsúly", "kg"],
+  ["birthplace", "Származási hely"], ["origin", "Származás"], ["heightCm", "Magasság", "cm"], ["weightKg", "Testsúly", "kg"],
   ["hairColor", "Hajszín"], ["eyeColor", "Szemszín"], ["socialStatus", "Társadalmi helyzet"],
   ["distinguishingMarks", "Különleges jegyek"],
 ];

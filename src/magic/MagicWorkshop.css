@@ -308,3 +308,11 @@ body:has(.mw) {
     align-items: start;
   }
 }
+
+.mw-catalog-index[data-scroll-catalog="true"] .mw-spells {
+  max-height: clamp(18rem, 56vh, 34rem);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  align-content: start;
+}

@@ -19,27 +19,43 @@ async function verify(browser, width, height) {
   page.on("dialog", dialog => dialog.type() === "prompt" ? dialog.accept("Integrációs teszt") : dialog.accept());
   page.setDefaultTimeout(25000);
   const button = (name, scope = page) => scope.getByRole("button", { name, exact: true });
-  const shot = async name => {
+  const shot = async (name, element) => {
     if (!process.env.SCREENSHOT_DIR) return;
     const directory = path.join(process.env.SCREENSHOT_DIR, `${width}x${height}`);
     await fs.mkdir(directory, { recursive: true });
-    await page.screenshot({ path: path.join(directory, name + ".png"), animations: "disabled" });
+    await (element ?? page).screenshot({ path: path.join(directory, name + ".png"), animations: "disabled" });
   };
   await page.goto(url);
   await page.evaluate(characters => localStorage.setItem("kaosz-karakterek", JSON.stringify(characters)), fixture);
   await page.reload();
   await page.getByRole("heading", { name: "Főmenü", exact: true }).waitFor();
   assert.equal(await button("Játék").count(), 0);
+  const previewPortrait = page.locator(".kn-preview-art img");
+  assert.ok(await previewPortrait.evaluate(img => img.complete && img.naturalHeight > 0 &&
+    getComputedStyle(img).objectFit === "contain"));
   await shot("01-fomenu");
+  await shot("01b-mentett-karakter", page.locator(".kn-preview"));
   await button("Új karakter létrehozása").click();
   await page.getByLabel("Faj", { exact: true }).selectOption("Ember");
   await page.getByLabel("Nem", { exact: true }).selectOption("Nő");
-  await page.getByLabel("Életkor", { exact: true }).selectOption("30");
+  await page.getByLabel("Életkor", { exact: true }).fill("30");
+  assert.match(await page.locator(".character-age small").innerText(), /Juvenis 1–12 év.*Adultus 13–69 év.*Senius 70–90 év/);
+  await page.locator(".kn-opening-ancestry img").evaluate(img => img.decode());
+  assert.match(await page.locator(".kn-opening-ancestry").evaluate(node => getComputedStyle(node).backgroundImage), /ancestry/);
   await shot("02-nyitooldal");
   await page.reload();
   assert.equal(await page.getByLabel("Nem", { exact: true }).inputValue(), "Nő");
   await button("Jóváhagyás és tovább").click();
   await page.getByLabel("Karakter neve").fill("Új karakterpróba");
+  const row = page.locator(".general-stat-row").filter({ has: button("Fizikum növelése") });
+  const base = await row.locator("output").innerText();
+  await button("Fizikum növelése", row).click();
+  assert.equal(Number(await row.locator("output").innerText()), Number(base) + 1);
+  await button("Fizikum csökkentése", row).click();
+  const part = button("Fizikum: átcsoportosítás az aktív értékhez", row);
+  await part.click();
+  assert.equal(await row.getByLabel("Aktív módosító").innerText(), "+1");
+  await button("Fizikum: átcsoportosítás a passzív értékhez", row).click();
   await shot("03-karakteralkotas");
   assert.ok((await page.locator(".general-portrait").getAttribute("src")).endsWith("race-04.webp"));
   await page.reload();
@@ -49,7 +65,19 @@ async function verify(browser, width, height) {
   assert.equal(await page.getByLabel("Nem", { exact: true }).inputValue(), "Nő");
   await page.goForward();
   assert.equal(await page.getByLabel("Karakter neve").inputValue(), "Új karakterpróba");
+  await page.getByText("További adatok", { exact: true }).click();
+  await page.getByLabel("Származási hely", { exact: true }).fill("Kőhíd");
+  await page.getByLabel("Származás", { exact: true }).fill("Hegyi család");
+  await page.getByText("Előnyök és hátrányok szerkesztése", { exact: true }).click();
+  await page.getByLabel("Előny hozzáadása", { exact: true }).selectOption("Éber alvás");
+  await page.getByLabel("Éber alvás eltávolítása").waitFor();
+  await shot("03b-elonyok-hatranyok", page.locator("details").filter({ has: page.getByText("Előnyök és hátrányok szerkesztése", { exact: true }) }));
   await button("KARAKTER MENTÉSE").click();
+  const created = (await page.evaluate(() => JSON.parse(localStorage.getItem("kaosz-karakterek"))))
+    .find(record => record.name === "Új karakterpróba");
+  assert.equal(created.profile.birthplace, "Kőhíd");
+  assert.equal(created.profile.origin, "Hegyi család");
+  assert.ok(created.advantages.includes("Éber alvás"));
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("kaosz-karakterek"))
     .some(record => record.name === "Új karakterpróba" && record.gender === "Nő")));
   await page.getByRole("navigation", { name: "Alkalmazásnavigáció" }).getByRole("button", { name: "Főmenü" }).click();
@@ -58,7 +86,8 @@ async function verify(browser, width, height) {
   await shot("04-altalanos");
   const navigation = page.getByRole("navigation", { name: "Karakterlap oldalai" });
   await button("Jártasságok", navigation).click();
-  await page.getByRole("heading", { name: "Káosz – Jártasságok" }).waitFor();
+  await page.locator(".kaosz-crown h1").waitFor();
+  assert.equal(await page.locator(".general-hero").count(), 0);
   await shot("05-jartassagok");
   await button("Szerkesztés").click();
   await page.getByLabel("Jártasság keresése").fill("Úszás");
@@ -82,11 +111,13 @@ async function verify(browser, width, height) {
   const codices = page.getByRole("navigation", { name: "Kódexek" });
   assert.equal(await button("Összesített kódex", codices).getAttribute("aria-pressed"), "true");
   assert.ok(await codices.evaluate(node => node.scrollWidth > node.clientWidth));
+  const list = page.getByRole("list", { name: "Varázslatok" });
+  assert.ok(await list.evaluate(node => node.scrollHeight > node.clientHeight &&
+    getComputedStyle(node).overflowY === "auto"));
   await shot("07-magia-osszesitett");
   const names = ["Kódexfüggetlen", "Skarlát", "Azúr", "Alabástrom", "Gránit", "Smaragd", "Fekete", "Ezüst", "Kígyókő", "Arany"];
   for (const [index, name] of names.entries()) {
     await button(name, codices).click();
-    await button(`${name} saját nézete`).click();
     await page.getByRole("heading", { name: `${name} kódex`, exact: true }).waitFor();
     await shot(`08-kodex-${index + 1}-${name}`);
   }
@@ -149,7 +180,7 @@ async function verify(browser, width, height) {
   try {
     for (const [width, height] of [[390, 844], [1440, 900]]) {
       await verify(browser, width, height);
-      console.log(`TESZT 1.0 és offline hálózati ellenőrzés PASS ${width}×${height}`);
+      console.log(`TESZT 1.1 és offline hálózati ellenőrzés PASS ${width}×${height}`);
     }
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -59,13 +59,13 @@ function Karakterlap({
     stage={stage} mode={mode} edit={editing ? characterEditor : null} onChangeHealth={amount => onChangeHealth(amount, editing)}
     header={header} links={links} actions={actions} />;
 
-  const [subtitle, className, content] = {
-    2: ["Jártasságok", "skills-sheet", <Jartassagok kmMode={mode === "gm"} editing={editing} viewMemory={viewMemory} character={character} onSave={onSaveSkills} />],
-    3: ["Felszerelés", "equipment-sheet", <Felszereles kmMode={mode === "gm"} managedEditing viewMemory={viewMemory} saveView={saveView} ref={editor} character={character} onSave={onSaveEquipment} />],
-    4: ["Mágia", "magic-sheet", <MagicWorkshop character={character} onResources={resources => onMagicResources(character, resources)} codex={codex} onCodex={onCodex} km={mode === "gm"} editing={editing}
+  const [className, content] = {
+    2: ["skills-sheet", <Jartassagok kmMode={mode === "gm"} editing={editing} viewMemory={viewMemory} saveView={saveView} character={character} onSave={onSaveSkills} />],
+    3: ["equipment-sheet", <Felszereles kmMode={mode === "gm"} managedEditing viewMemory={viewMemory} saveView={saveView} ref={editor} character={character} onSave={onSaveEquipment} />],
+    4: ["magic-sheet", <MagicWorkshop character={character} onResources={resources => onMagicResources(character, resources)} codex={codex} onCodex={onCodex} km={mode === "gm"} editing={editing}
       onUpdate={onMagicCast ? action => onMagicCast(character.id, action) : undefined} />],
   }[activePage];
-  return <CharacterWorkspace character={character} subtitle={subtitle} mode={mode}
+  return <CharacterWorkspace mode={mode}
     className={className} header={header} links={links} actions={actions}>
     {activePage === 4 ? <div className="character-codex">{content}</div> : content}
   </CharacterWorkspace>;

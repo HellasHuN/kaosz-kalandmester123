@@ -4,7 +4,7 @@ import { readMagic, magicLimits } from "./magiaSzabalyok.js";
 import { characterProfession, matchesCharacter } from "./karakterNyitas.js";
 import "./KaoszNyito.css";
 
-import { portraitUrl } from "./teszt/ancestryTheme.js";
+import { pageAncestryTheme, portraitUrl } from "./teszt/ancestryTheme.js";
 
 export function Portrait({ character, className = "" }) {
   const src = character.race ? portraitUrl(character.race, character.subrace, character.gender)
@@ -28,6 +28,7 @@ function Header({ title, creation }) {
       <span className="kn-brand-emblem" aria-hidden="true">✧</span>
       <strong>KÁOSZ</strong>
       <span className="kn-brand-series">SZEREPJÁTÉK</span>
+      <small>KÁOSZ TESZT 1.1</small>
       <span className="kn-brand-tag kn-frame">Kalandmester Segítő Program</span>
     </div>
     <div className="kn-title kn-frame"><span aria-hidden="true">✦</span><h1>{title}</h1><span aria-hidden="true">✦</span></div>
@@ -47,16 +48,17 @@ function CharacterPreview({ character, onLoad, onEdit, onDelete }) {
     ["Vérvonal", lineage.join(" / ")],
     ["Társadalmi helyzet", character.socialStatus || character.tarsadalmiHelyzet],
     ["Vallás", character.religion || magic.patron],
-    ["Származási hely", character.birthplace || character.szarmazasiHely],
+    ["Származási hely", character.profile?.birthplace || character.birthplace || character.szarmazasiHely],
+    ["Származás", character.profile?.origin || character.origin],
     ["Jártasságpont", character.jp],
   ].filter(([, value]) => value != null && value !== "");
   return <section id="kn-preview" className="kn-preview kn-frame" aria-label="Karakter előnézete">
-    <div className="kn-preview-art">
+    <div className="kn-preview-art" style={pageAncestryTheme(character.race, character.subrace, character.gender)}>
       <Portrait character={character} />
       <Crest>✦</Crest>
-      <h2>{character.name}</h2>
     </div>
     <div className="kn-preview-content">
+      <h2>{character.name}</h2>
       <div className="kn-identity kn-frame">
         <span>♟ {character.race || "—"}</span><span>⚥ {character.gender || (character.race === "Gennymanó" ? "Nincs elkülönült nem" : "—")}</span><span>⌛ {character.age ? `${character.age} év` : "—"}</span>
       </div>
@@ -78,9 +80,16 @@ function CharacterPreview({ character, onLoad, onEdit, onDelete }) {
   </section>;
 }
 
-export function MainMenu({ characters, onNew, onLoad, onEdit, onDelete, onGM, onSettings }) {
-  const [query, setQuery] = useState("");
-  const [selection, setSelection] = useState(null);
+export function MainMenu({ characters, viewMemory, saveView, onNew, onLoad, onEdit, onDelete, onGM, onSettings }) {
+  const [query, setQuery] = useState(viewMemory?.query ?? "");
+  const [selection, setSelection] = useState(viewMemory?.selection ?? null);
+  function updatePreview(key, value, setter) {
+    if (viewMemory) {
+      viewMemory[key] = value;
+      saveView?.();
+    }
+    setter(value);
+  }
   const filtered = characters.filter((character) => matchesCharacter(character, query));
   const current = filtered.find(({ id }) => id === selection) ?? filtered[0];
 
@@ -91,12 +100,12 @@ export function MainMenu({ characters, onNew, onLoad, onEdit, onDelete, onGM, on
         <div className="kn-list-heading"><h2 id="kn-saved">Mentett karakterek</h2><span>{characters.length}</span></div>
         <div className="kn-search kn-frame">
           <span aria-hidden="true">⌕</span>
-          <input type="search" aria-label="Karakter keresése" placeholder="Karakter keresése…" value={query} onChange={(event) => setQuery(event.target.value)} />
-          {query && <button type="button" aria-label="Keresés törlése" onClick={() => setQuery("")}>×</button>}
+          <input type="search" aria-label="Karakter keresése" placeholder="Karakter keresése…" value={query} onChange={(event) => updatePreview("query", event.target.value, setQuery)} />
+          {query && <button type="button" aria-label="Keresés törlése" onClick={() => updatePreview("query", "", setQuery)}>×</button>}
         </div>
         <ul>
           {filtered.map((character) => <li key={character.id}>
-            <button type="button" className="kn-row kn-frame" aria-pressed={character === current} onClick={() => setSelection(character.id)}>
+            <button type="button" className="kn-row kn-frame" aria-pressed={character === current} onClick={() => updatePreview("selection", character.id, setSelection)}>
               <Portrait character={character} />
               <span><strong>{character.name}</strong><span>{[character.race, character.age && `${character.age} év`].filter(Boolean).join(" · ")}</span>
                 {characterProfession(character) && <span>{characterProfession(character)}</span>}</span>
@@ -120,7 +129,7 @@ export function MainMenu({ characters, onNew, onLoad, onEdit, onDelete, onGM, on
   </div>;
 }
 
-export function CharacterOpening({ fields, error, onApprove, onBack }) {
+export function CharacterOpening({ identity, fields, error, onApprove, onBack }) {
   const [submitted, setSubmitted] = useState(false);
   return <div className="kn-screen">
     <Header title="Karakteralkotás" creation />
@@ -130,6 +139,9 @@ export function CharacterOpening({ fields, error, onApprove, onBack }) {
       if (!error) onApprove();
     }}>
       <h2>Alapadatok</h2>
+      {identity.race && <div className="kn-opening-ancestry" style={pageAncestryTheme(identity.race, identity.subrace, identity.gender)}>
+        <Portrait character={identity} />
+      </div>}
       {fields}
       {submitted && error && <p className="kn-error" role="alert">{error}</p>}
       <div className="kn-opening-actions">

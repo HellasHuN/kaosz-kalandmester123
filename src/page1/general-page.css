@@ -15,6 +15,7 @@
   margin-inline: auto;
   padding: clamp(.24rem, 1.3vw,.62rem);
   display:grid;
+  grid-template-columns: minmax(0, 1fr);
   gap:clamp(.28rem,1.08vw,.52rem);
   color:#fff0d2;
   font-family: Georgia,serif;
@@ -283,3 +284,9 @@
   align-self: end;
   z-index: 1;
 }
+
+.compact-sheet-tools { display: flex; justify-content: flex-end; gap: .35rem; }
+.compact-sheet-tools button { display: grid; place-items: center; min-width: 2.5rem; min-height: 2.5rem; }
+.compact-sheet-tools svg { width: 1.1rem; height: 1.1rem; }
+.general-navigation { z-index: 1; }
+.general-navigation::before { pointer-events: none; }

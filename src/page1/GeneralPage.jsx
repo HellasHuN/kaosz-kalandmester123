@@ -58,7 +58,7 @@ function CharacterInformation({ character, stage, magic, edit }) {
   ];
   const background = [
     ["Származási hely", profile.birthplace], ["Vallás", edit?.religion ?? (character.religion || magic.patron)],
-    ["Származás", origin], ["Életszakasz", edit?.stage ?? stage],
+    ["Vérvonal", origin], ["Életszakasz", edit?.stage ?? stage],
     ...(character.jp != null ? [["Elkölthető Jp", String(character.jp)]] : []),
   ];
   const profileValue = ([key, label, unit]) => [label, edit
@@ -96,10 +96,16 @@ function GeneralNavigation({ links, creation = false, label = creation ? "A kara
   </nav>;
 }
 
-export function CharacterWorkspace({ character, subtitle, mode, className = "", header, actions, links, children }) {
+export function CharacterWorkspace({ mode, className = "", header, actions, links, children }) {
   const creation = mode === "creation";
   return <article className={`general-sheet ${className}`} data-mode={mode}>
-    <IllustratedHeader character={character} subtitle={subtitle} creation={creation} {...header} />
+    {creation && header?.actions && <div className="compact-creation-actions">{header.actions}</div>}
+    {!creation && header && <div className="compact-sheet-tools" role="group" aria-label="Karakterlap eszközei">
+      {header.onLibrary && <button type="button" onClick={header.onLibrary} aria-label="Mentett karakterek"><BookOpen /></button>}
+      {header.onChat && <button type="button" onClick={header.onChat}
+        aria-label={header.unread ? `Értesítések · ${header.unread} olvasatlan üzenet` : "Értesítések"}><Bell /></button>}
+      {header.onSettings && <button type="button" onClick={header.onSettings} aria-label="Beállítások"><Settings /></button>}
+    </div>}
     {actions}
     {children}
     {links && <GeneralNavigation links={links} creation={creation} />}

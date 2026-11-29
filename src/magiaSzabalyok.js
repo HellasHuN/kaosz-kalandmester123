@@ -120,7 +120,13 @@ export function selectableForms(character, magic) {
   return Object.keys(forms).filter((form) => formRequirements(character, magic, form).length === 0);
 }
 
-export function spellAccess(character, magic, spell, form) {
+export function hasTestMagicAccess(character) {
+  const skills = character.skills ?? {};
+  return [skills[magicUseSkills.academic], academicTheoryRank(skills), skills.Esszenciafelszabadítás]
+    .every(rank => Number(rank) > 0);
+}
+
+export function spellAccess(character, magic, spell, form, { testAccess = false } = {}) {
   const reasons = formRequirements(character, magic, form);
   if ((form === "practical") !== (spell.codex === "Praktikus mágia")) {
     reasons.push("A tétel más mágiaformához tartozik.");
@@ -151,7 +157,8 @@ export function spellAccess(character, magic, spell, form) {
     reasons.push("A Mesélő a karakter számára ennél a mágiaformánál kizárta a tételt.");
   }
   const needsAcquisition = !fromScroll && !spell.evilPrayer && (form === "academic" || form === "practical" || form === "sacred");
-  return { allowed: reasons.length === 0, reasons, recorded, needsAcquisition, fromScroll };
+  const temporary = testAccess && form === "academic" && !recorded && reasons.length === 0 && hasTestMagicAccess(character);
+  return { allowed: reasons.length === 0, reasons, recorded, needsAcquisition, fromScroll, temporary };
 }
 
 export function readDamageDice(input, expectedDice) {
@@ -223,9 +230,9 @@ export function availableMagicEp(character, magic, ownReservation) {
 export function spellReadiness(character, magic, spell, form, context = {}) {
   const cost = spellCost(spell, form, context);
   const variant = spell.ep?.kind === "targetVariant" && form === "academic" && cost.difficulty != null;
-  const access = spellAccess(character, magic, variant ? { ...spell, difficulty: cost.difficulty } : spell, form);
+  const access = spellAccess(character, magic, variant ? { ...spell, difficulty: cost.difficulty } : spell, form, context);
   if (!access.allowed) return { state: "denied", reasons: access.reasons };
-  if (access.needsAcquisition && !access.recorded) return { state: "pending", reasons: ["A megszerzés még nincs rögzítve."] };
+  if (access.needsAcquisition && !access.recorded && !access.temporary) return { state: "pending", reasons: ["A megszerzés még nincs rögzítve."] };
   const limits = magicLimits(character);
   const reservation = form === "sacred" && access.needsAcquisition &&
     magic.acquisitions.find((entry) => entry.spellId === spell.id && entry.form === form);

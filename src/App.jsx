@@ -349,7 +349,7 @@ const calculatedAgeLimits =
     ...creationOriginal, ...creationExtras, race, subrace: subrace || undefined,
     racialAbilities: selectedRacialAbilities, stats, adjustments, advantages, disadvantages, traitValues,
     racialSpecializations: activeSpecializations, ancestry, inheritedTraits: resolvedInheritance,
-    age, gender, religion, skills: effectiveCreationSkills, creationStage: stage, jp: creationBudget,
+    age, gender, religion, profile, skills: effectiveCreationSkills, creationStage: stage, jp: creationBudget,
     skillEffectBaseline: creationOriginal?.skillEffectBaseline ?? creationOriginal?.skills ?? {},
     talentSkills: advantages.includes(TEHETSEG) ? talentSkills.filter(Boolean) : [],
   };
@@ -450,7 +450,7 @@ function changeRace(value) {
 }
 
   function changeStat(index, amount) {
-    if (!race) return;
+    if (!race || !limits?.[index]) return;
 
     const next = [...stats];
     const newValue = next[index] + amount;
@@ -1135,18 +1135,23 @@ function checkCharacter() {
 <h3>Előnyök kiválasztása</h3>
 
 <div className="trait-list">
-  {elonyok.map((trait) => (
-  <div key={trait.nev} className="trait-item">
-    <label>
-      <input
-        type="checkbox"
-        checked={advantages.includes(trait.nev)}
-        disabled={trait.nev === TEHETSEG && !creationEditable}
-        onChange={() => toggleTrait(trait, "elony")}
-      />
-      {compact ? <span>{trait.nev}</span> : trait.nev}
-      {renderTraitPrice(trait, advantages.includes(trait.nev), "−")}
+  <label className="trait-picker">Előny hozzáadása
+      <select aria-label="Előny hozzáadása" value="" onChange={event => {
+        const trait = elonyok.find(item => item.nev === event.target.value);
+        if (trait) toggleTrait(trait, "elony");
+      }}>
+        <option value="">Válassz!</option>
+        {elonyok.filter(trait => !advantages.includes(trait.nev) && (creationEditable || trait.nev !== TEHETSEG)).map(trait =>
+          <option key={trait.nev} value={trait.nev}>{trait.nev}</option>)}
+      </select>
     </label>
+    {elonyok.filter(trait => advantages.includes(trait.nev)).map((trait) => (
+    <div key={trait.nev} className="trait-item">
+      <div className="trait-selected"><strong>{trait.nev}</strong>
+        {renderTraitPrice(trait, true, "−")}
+        <button type="button" onClick={() => toggleTrait(trait, "elony")}
+          aria-label={trait.nev + " eltávolítása"} disabled={trait.nev === TEHETSEG && !creationEditable}>Eltávolítás</button>
+      </div>
 
     {advantages.includes(trait.nev) && (
       <>
@@ -1259,17 +1264,23 @@ function checkCharacter() {
 </div>
 {creationEditable && <h3>Hátrányok kiválasztása</h3>}
 <div className={creationEditable ? "trait-list" : undefined} style={creationEditable ? undefined : { display: "contents" }}>
-{hatranyok.map((trait) => (
-  <div key={trait.nev} className="trait-item">
-    <label>
-      <input
-        type="checkbox"
-        checked={disadvantages.includes(trait.nev)}
-        onChange={() => toggleTrait(trait, "hatrany")}
-      />
-      {compact ? <span>{trait.nev}</span> : trait.nev}
-      {renderTraitPrice(trait, disadvantages.includes(trait.nev), "+")}
+<label className="trait-picker">Hátrány hozzáadása
+      <select aria-label="Hátrány hozzáadása" value="" onChange={event => {
+        const trait = hatranyok.find(item => item.nev === event.target.value);
+        if (trait) toggleTrait(trait, "hatrany");
+      }}>
+        <option value="">Válassz!</option>
+        {hatranyok.filter(trait => !disadvantages.includes(trait.nev)).map(trait =>
+          <option key={trait.nev} value={trait.nev}>{trait.nev}</option>)}
+      </select>
     </label>
+    {hatranyok.filter(trait => disadvantages.includes(trait.nev)).map((trait) => (
+    <div key={trait.nev} className="trait-item">
+      <div className="trait-selected"><strong>{trait.nev}</strong>
+        {renderTraitPrice(trait, true, "+")}
+        <button type="button" onClick={() => toggleTrait(trait, "hatrany")}
+          aria-label={trait.nev + " eltávolítása"}>Eltávolítás</button>
+      </div>
 
     {disadvantages.includes(trait.nev) && (
       <>
@@ -1391,25 +1402,19 @@ function checkCharacter() {
   }
 
   function renderAgeSelector() {
-    if (kmSheet) return <input type="number" aria-label="Életkor" min="1" step="1" value={age}
-      onChange={event => changeAge(event.target.value)} />;
-    return <>
-    <select aria-label="Életkor"
-      value={age}
-      onChange={(event) => changeAge(event.target.value)}
-    >
-      <option value="">Válassz életkort!</option>
-
-      {Array.from(
-        { length: selectedCharacter ? calculatedAgeLimits[3] : calculatedAgeLimits[2] },
-        (_, i) => i + 1
-      ).map((ageValue) => (
-        <option key={ageValue} value={ageValue}>
-          {ageValue} év
-        </option>
-      ))}
-    </select>
-    </>;
+    const [adult, senior, extreme, maximum] = calculatedAgeLimits ?? [];
+    const formatRange = (first, last) => first === last ? `${first} év` : `${first}–${last} év`;
+    return <span className="character-age">
+      <input type="number" inputMode="numeric" aria-label="Életkor" min="1" step="1"
+        max={kmSheet ? undefined : selectedCharacter ? maximum : extreme}
+        aria-describedby={extreme ? "character-age-ranges" : undefined} value={age}
+        onChange={event => changeAge(event.target.value)} />
+      {extreme > 0 && <small id="character-age-ranges">
+        {adult > 1 && <>Juvenis {formatRange(1, adult - 1)} · </>}
+        Adultus {formatRange(adult, senior - 1)} · Senius {formatRange(senior, extreme)}
+        {maximum > extreme && <> · Extrém {formatRange(extreme + 1, maximum)}</>}
+      </small>}
+    </span>;
   }
 
   function renderAncestryFields() {
@@ -1580,9 +1585,7 @@ setAncestry((previous) => ({
           {ancestryValidation(ancestry).magical && !ancestry.magicApproved && <button type="button" onClick={() =>
             setAncestry(previous => ({ ...previous, magicApproved: true, approvalSource: "test" }))}>KM jóváhagyása (TESZT)</button>}
         </div>}
-        {race && calculatedAgeLimits && <small>
-          Juvenis határ {calculatedAgeLimits[0]} év · Átlagos életkor {calculatedAgeLimits[1]}–{calculatedAgeLimits[2]} év · Extrém maximum {calculatedAgeLimits[3]} év
-        </small>}
+
       {isHalfBlood && creationEditable && <OroklesPanel ancestry={ancestry} records={resolvedInheritance}
         onChange={(key, record) => setInheritedTraits((previous) => {
           const next = { ...previous };
@@ -1593,7 +1596,7 @@ setAncestry((previous) => ({
       {race && <>
         <FajiSzakosodasValaszto race={race} subrace={subrace} choices={activeSpecializations}
           onChange={setRacialSpecializations} weaponJp={creationCosts.specializationJp} stage={stage} />
-        {abilityOptions.length > 0 && <section className="panel creation-panel creation-traits">
+        {abilityOptions.length > 0 && <section className="general-frame creation-panel racial-abilities">
           <h3>Faji képességek</h3>
           <p>{racialRuleNotes[race]}</p>
           <div className="trait-list">{abilityOptions.map(([ability, cost, page, group, note]) => {
@@ -1608,8 +1611,8 @@ setAncestry((previous) => ({
                 })} />
                 {ability} · {cost} főértékpont
               </label>
-              {selected && note && <small>{note}</small>}
-              {selected && <small> Alapkönyv, {page}. o.</small>}
+              {note && <small>{note}</small>}
+              <small>Alapkönyv, {page}. o.</small>
             </div>;
           })}</div>
           {race === "Tündérke" && <p>Az alfajhoz járó ingyenes trükkök és mágiák árát a teljes költség már tartalmazza kedvezményként.</p>}
@@ -1674,7 +1677,7 @@ setAncestry((previous) => ({
     messages: "Üzenetek", segments: "Harci szegmensek", map: "Világtérkép", bestiary: "Bestiárium",
     generator: "Generátor", trials: "Titkos próbák", overrides: "Felülbírálások", notes: "KM-jegyzetek" };
   const pageTitle = { alapadatok: "Karakteralkotás", alkotas: "Karakteralkotás", karakterek: "Karakterbetöltés", jatek: "Játék",
-    karakterlap: sheetTitles[sheetPageOnOpen - 1], "test-settings": "Beállítások",
+    karakterlap: sheetPageOnOpen === 1 ? sheetTitles[0] : undefined, "test-settings": "Beállítások",
     "test-adventure": adventureTitles[adventureTabOnOpen] }[page];
   const playingCharacters = savedCharacters.filter((character) => character.playStatus === "playing");
   const onPlayingSheet = page === "karakterlap" && selectedCharacter?.playStatus === "playing";
@@ -1687,7 +1690,7 @@ setAncestry((previous) => ({
         {saveBlocked && <p className="campaign-notice" role="alert">A helyi karaktermentés nem írható felül. A betölthető karaktereken végzett
           módosítások csak az aktuális munkamenetben érhetők el.</p>}
         {page === "fomenu" ? (
-          <MainMenu viewMemory={navigation.viewMemory} characters={savedCharacters} adventure={adventure}
+          <MainMenu viewMemory={navigation.viewMemory} saveView={navigation.saveView} characters={savedCharacters} adventure={adventure}
             onNew={() => navigate("alapadatok", null)} onLoad={openMenuCharacter}
             onEdit={(character) => openMenuCharacter(character, true)} onDelete={startDelete}
             onSettings={() => navigate("test-settings", null)}
@@ -1710,7 +1713,7 @@ setAncestry((previous) => ({
             ? playingCharacters : [...playingCharacters, sampleCharacter]}
             adventure={adventure} onChange={updateAdventure} onSelectMode={selectTestMode} onOpenCharacter={openTestCharacter} />
         </Suspense>}
-        {page === "alapadatok" && <CharacterOpening
+        {page === "alapadatok" && <CharacterOpening identity={creationIdentity}
           fields={<>{<label>Faj{renderRaceSelector()}</label>}{renderSubrace()}{renderGender()}
             {race && calculatedAgeLimits && <label>Életkor{renderAgeSelector()}</label>}
             {isHalfBlood && renderAncestryFields()}
@@ -1726,8 +1729,7 @@ setAncestry((previous) => ({
         {page === "alkotas" && saveFeedback && <p className="campaign-notice" role="status">{saveFeedback}</p>}
         {page === "alkotas" && (
           creationEditable && creationTab !== "details" ?
-            <CharacterWorkspace character={creationIdentity} subtitle={creationLinks.find(link => link.current)?.label}
-              mode="creation" className="character-creation" header={creationHeader} links={creationLinks}>
+            <CharacterWorkspace mode="creation" className="character-creation" header={creationHeader} links={creationLinks}>
               {creationTab === "skills" ? <Jartassagok character={creationCharacter} creation>
                 <AlkotasiJartassagok viewMemory={navigation.viewMemory} character={creationCharacter} budget={creationBudget} costs={creationCosts} grants={creationGrants} racialGrants={racialSkills}
             trainingGrants={trainingGrants} onPackageChange={changeTrainingPackage}

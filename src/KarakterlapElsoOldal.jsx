@@ -97,7 +97,6 @@ export default function KarakterlapElsoOldal({
         aria-label="Értesítések">
         <Icon>🔔</Icon>
       </button>
-      <div className="general-frame general-ribbon"><span aria-hidden="true">✦</span> Általános <span aria-hidden="true">✦</span></div>
       <div className="general-identity">
         <h2>{character.name}</h2>
         <div><span><Icon>⛨</Icon>{character.race || "—"}</span><span><Icon>{genderIcon}</Icon>{character.gender || "—"}</span>
@@ -108,17 +107,24 @@ export default function KarakterlapElsoOldal({
     <section className="general-stats" aria-label="Főértékek">
       {statRows.map(([index, icon, activeIcon, passiveIcon, tone]) => {
         const [label, active, passive] = attributes[index];
-        return <div className="general-stat-row" key={label}>
-          <div className="general-frame general-stat-main">
+        return <div className="general-frame general-stat-row" key={label}>
+          <div className="general-stat-main">
             <span className={`general-stat-medal ${tone}`}><Icon>{icon}</Icon></span>
             <strong>{label}</strong>
             <output className="general-frame">{effectiveAttribute(stats, index, 0, bonuses) ?? "—"}</output>
-            {edit?.changeStat && <div><button type="button" aria-label={label + " csökkentése"} onClick={() => edit.changeStat(index, -1)}>−</button>
+            {edit?.changeStat && <div className="general-stat-controls"><button type="button" aria-label={label + " csökkentése"} onClick={() => edit.changeStat(index, -1)}>−</button>
               <button type="button" aria-label={label + " növelése"} onClick={() => edit.changeStat(index, 1)}>+</button></div>}
           </div>
-          <div className="general-frame general-stat-parts">
+          <div className="general-stat-parts">
             <span><Icon>{activeIcon}</Icon><span>{active}<b>{edit?.changeComponent ? <input type="number" aria-label={active} value={edit.componentOverrides[index]?.[1] ?? ""} onChange={event => edit.changeComponent(index, 1, event.target.value)} /> : effectiveAttribute(stats, index, 1, bonuses) ?? "—"}</b></span></span>
             <span><Icon>{passiveIcon}</Icon><span>{passive}<b>{edit?.changeComponent ? <input type="number" aria-label={passive} value={edit.componentOverrides[index]?.[-1] ?? ""} onChange={event => edit.changeComponent(index, -1, event.target.value)} /> : effectiveAttribute(stats, index, -1, bonuses) ?? "—"}</b></span></span>
+            {edit?.changeAdjustment && !edit.changeComponent && <div className="general-stat-transfer">
+              <button type="button" aria-label={`${label}: átcsoportosítás a passzív értékhez`}
+                onClick={() => edit.changeAdjustment(index, -1)}>−</button>
+              <span aria-label="Aktív módosító">{edit.adjustments[index] > 0 ? "+" : ""}{edit.adjustments[index]}</span>
+              <button type="button" aria-label={`${label}: átcsoportosítás az aktív értékhez`}
+                onClick={() => edit.changeAdjustment(index, 1)}>+</button>
+            </div>}
           </div>
         </div>;
       })}

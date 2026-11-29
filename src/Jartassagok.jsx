@@ -27,8 +27,15 @@ function SkillArt({ name }) {
     style={{ backgroundPosition: `${tile % 4 * 100 / 3}% ${Math.floor(tile / 4) * 100 / 3}%` }} />;
 }
 
-export default function Jartassagok({ character, onSave, onNavigate, editing = false, creation = false, children, kmMode = false }) {
-  const [query, setQuery] = useState("");
+export default function Jartassagok({ character, onSave, onNavigate, editing = false, creation = false, children, kmMode = false, viewMemory, saveView }) {
+  const [query, updateQuery] = useState(viewMemory?.skillQuery ?? "");
+  function setQuery(value) {
+    if (viewMemory) {
+      viewMemory.skillQuery = value;
+      saveView?.();
+    }
+    updateQuery(value);
+  }
   const [category, setCategory] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("name");
@@ -170,11 +177,6 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
       <h1>Jártasságok</h1>
       <button aria-label="Súgó" onClick={() => toggle("help")}>?</button>
     </header>
-    <div className="kaosz-skills-title">
-      <SkillArt name="Mágiaelmélet" />
-      <div><h2>Káosz – Jártasságok</h2><p>Képességek, szakértelmek és gyakorlati tudás.</p></div>
-      <button onClick={() => toggle("catalog")}>⇄ Kódex</button>
-    </div>
     <dl className="kaosz-resources">{resources.map(([icon, label, amount]) =>
       <div key={label}><span aria-hidden="true">{icon}</span><dt>{label}</dt><dd>{amount}</dd></div>)}</dl>
 
@@ -196,7 +198,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
         <button key={id} aria-pressed={category === id} onClick={() => { setCategory(id); setPanel("catalog"); }}>{label}</button>)}
     </div>
     <div className="kaosz-search">
-      <label><span aria-hidden="true">⌕</span><input aria-label="Jártasság keresése" value={query}
+      <label><span aria-hidden="true">⌕</span><input type="search" aria-label="Jártasság keresése" value={query}
         placeholder="Jártasság keresése…" onChange={(event) => { setQuery(event.target.value); setPanel("catalog"); }} /></label>
       <button aria-label="Keresés törlése" onClick={() => setQuery("")}>×</button>
       <button aria-expanded={panel === "filter"} onClick={() => toggle("filter")}>⏷ Szűrő</button>
@@ -214,8 +216,8 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
         : <p>Nincs találat.</p>}
     </div>}
 
-    <article className="kaosz-candidate">
-      <h2>Kiválasztott jártasság <small>({row.level ? `${row.level}. szint` : "még nincs elsajátítva"})</small></h2>
+    <details className="kaosz-candidate" open>
+      <summary>Kiválasztott jártasság <strong>{candidate}</strong> <small>({row.level ? `${row.level}. szint` : "még nincs elsajátítva"})</small></summary>
       <div className="kaosz-inset">
         <div className="kaosz-skill-title"><SkillArt name={candidate} /><div>
           <h3>{candidate}</h3><span className="kaosz-tag">{categories[entry.category] ?? "Mentett jártasság"}</span>
@@ -254,7 +256,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
           !quote ? "Ehhez a jártassághoz nincs elérhető új szint." :
           quote.cost > balance ? "A fejlesztéshez nincs elég Jp." : "A jártasság a képzés jóváhagyásakor kerül az elsajátítottak közé."}</p>
       </div>
-    </article>
+    </details>
     {error && <p className="kaosz-notice" role="alert">{error}</p>}
 
     <section className="kaosz-learned">

@@ -22,13 +22,13 @@ export function codexStatus(codex, entries = catalog) {
 
 const fold = (value) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("hu");
 
-export function getRows(character, magic, { query = "", codex = codexOrder[0], type = "", known = false, form = "academic", km = false } = {}) {
+export function getRows(character, magic, { query = "", codex = codexOrder[0], type = "", known = false, form = "academic", km = false, testAccess = false } = {}) {
   const needle = fold(query.trim());
   return catalog.filter(spell => (codex === codexOrder[0] || spell.codex === codex) &&
       (!type || spell.type === type) && fold(`${spell.name} ${spell.codex} ${spell.type}`).includes(needle))
     .flatMap(spell => {
-      const access = spellAccess(character, magic, spell, form);
-      const understood = access.recorded || !access.needsAcquisition || form === "sacred";
+      const access = spellAccess(character, magic, spell, form, { testAccess });
+      const understood = access.recorded || access.temporary || !access.needsAcquisition || form === "sacred";
       return (access.allowed || access.recorded || km) && (!known || understood) ? [{ spell, access, understood }] : [];
     });
 }

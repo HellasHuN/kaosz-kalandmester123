@@ -71,7 +71,7 @@ function Casting({ character, magic, spell, form, km, update }) {
   const [attempt, setAttempt] = useState(null);
   const [error, setError] = useState("");
   const lock = useRef(false);
-  const context = {
+  const context = { testAccess: true,
     units: Number(values.units), approvedEp: values.approvedEp === "" ? undefined : Number(values.approvedEp),
     approvedDifficulty: Number(values.approvedDifficulty), referenceSpellId: values.reference,
     target: values.target ? { self: values.target === "self", kg: Number(values.kg) } : undefined,
@@ -80,7 +80,7 @@ function Casting({ character, magic, spell, form, km, update }) {
   const preview = castPreview(character, magic, spell, form, context);
   const record = magic.castingLog.find(item => item.id === attempt);
   const pending = magic.castingLog.some(item => item.spellId === spell.id && (item.form ?? "academic") === form && item.status === "pending");
-  const access = spellAccess(character, magic, spell, form);
+  const access = spellAccess(character, magic, spell, form, context);
   const requesting = form === "sacred" && access.needsAcquisition && !access.recorded;
   const ep = spell.ep;
   const field = key => ({ value: values[key], onChange: event => setValues({ ...values, [key]: event.target.value }) });
@@ -153,7 +153,7 @@ function Casting({ character, magic, spell, form, km, update }) {
 function SpellCard({ row, character, magic, form, km, creation, update }) {
   const { spell, access } = row;
   const [casting, setCasting] = useState(false);
-  const preview = castPreview(character, magic, spell, form, {});
+  const preview = castPreview(character, magic, spell, form, { testAccess: !creation });
   return <div className="mw-detail">
     <div className="mw-spell-hero">
       <img src={artwork(spell)} alt="" width="122" height="96" />
@@ -163,7 +163,7 @@ function SpellCard({ row, character, magic, form, km, creation, update }) {
       </div>
     </div>
     <div className="mw-actions"><span>Ep-igény<br /><strong>{costLabel(spell.ep)}</strong></span>
-      {(!creation && (form === "sacred" || access.recorded)) ? <button type="button" className="mw-cast-button" aria-expanded={casting}
+      {(!creation && (form === "sacred" || access.recorded || access.temporary)) ? <button type="button" className="mw-cast-button" aria-expanded={casting}
         onClick={() => setCasting(!casting)}>{casting ? "Panel bezárása" : "✧ Varázslás"}</button>
         : (km || (creation && form === "academic" && access.allowed)) && !access.recorded ? <button type="button"
           onClick={() => update((previous, current) => grantFormula(current, previous, spell, km || creation))}>
@@ -185,7 +185,7 @@ function SpellCard({ row, character, magic, form, km, creation, update }) {
 
 export default function MagicWorkshop({ character, codex = codexOrder[0], onCodex, km = false, editing = false, creation = false, onUpdate, onResources }) {
   const magic = { castingLog: [], ...readMagic(character) };
-  const [ownView, setOwnView] = useState(false);
+  const ownView = codex !== codexOrder[0];
   const [form, setForm] = useState("academic");
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
@@ -194,9 +194,9 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
   const [selected, setSelected] = useState(null);
   const [reviewError, setReviewError] = useState("");
   const [resourceError, setResourceError] = useState("");
-  const all = getRows(character, magic, { form, codex, km });
+  const all = getRows(character, magic, { form, codex, km, testAccess: !creation });
   const types = [...new Set(all.map(row => row.spell.type))].sort((a, b) => a.localeCompare(b, "hu"));
-  const rows = getRows(character, magic, { query, codex, type, known, form, km })
+  const rows = getRows(character, magic, { query, codex, type, known, form, km, testAccess: !creation })
     .sort((a, b) => Number(b.understood) - Number(a.understood));
   const missing = codexStatus(codex) === "missing";
   const limits = magicLimits(character);
@@ -209,7 +209,6 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
 
   function changeCodex(next) {
     onCodex(next);
-    setOwnView(false);
     setType("");
     setSelected(null);
   }
@@ -225,8 +224,6 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
       </select></label>
     </section>
     <CodexStrip codex={codex} onChange={changeCodex} />
-    {codex !== codexOrder[0] && <button className="mw-cast-button" type="button" aria-pressed={ownView}
-      onClick={() => setOwnView(!ownView)}>{ownView ? "Vissza a kódexlistához" : `${codex} saját nézete`}</button>}
     {ownView && <section className="mw-hero" data-edition={codex}>
       <img src={codexArt(codex) ?? book} alt="" /><h2>{codex} kódex</h2>
     </section>}
@@ -289,10 +286,10 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
       history.scrollIntoView();
     }}>Mágiaelőzmények</button>
     <div className="mw-catalog-layout">
-    <div className="mw-catalog-index">
+    <div className="mw-catalog-index" data-scroll-catalog={!ownView}>
     <div className="mw-columns" aria-hidden="true"><span>Varázslat</span><span>Nehézség</span><span>Ep-igény</span><span /></div>
     {missing ? <p>A kódexhez még nincs ellenőrzött adatmodul.</p> : rows.length === 0 && <p>Nincs megjeleníthető varázslat.</p>}
-    <ul className="mw-spells" aria-label="Varázslatok">
+    <ul className="mw-spells" aria-label="Varázslatok" tabIndex={ownView ? undefined : 0}>
       {rows.map(row => {
         const { spell } = row;
         const expanded = selected === spell.id;
@@ -300,7 +297,7 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
           <button type="button" className="mw-row" aria-expanded={expanded} onClick={() => setSelected(expanded ? null : spell.id)}>
             <span className="mw-row-name"><img src={artwork(spell)} alt="" loading="lazy" width="42" height="42" />
               <span><strong>{spell.name} {row.understood && <span className="mw-star" aria-label="Ismert">★</span>}</strong>
-                <small>{spell.codex} · {row.understood ? "Ismert" : "Elsajátításra vár"}</small></span></span>
+                <small>{spell.codex} · {row.access.temporary ? "Ismert (TESZT)" : row.understood ? "Ismert" : "Elsajátításra vár"}</small></span></span>
             <span>{spell.difficulty ?? "—"}</span><span>{costLabel(spell.ep)}</span><span aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
           </button>
           {expanded && !ownView && <SpellCard key={`${spell.id}:${form}`} {...{ row, character, magic, form, km, creation, update }} />}

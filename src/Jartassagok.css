@@ -180,3 +180,20 @@
 .kaosz-requirements { margin-block: 6px; color: var(--muted); }
 .kaosz-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .kaosz-note input { max-width: 100%; }
+
+.kaosz-categories { display: flex; overflow-x: auto; }
+.kaosz-categories button { flex: 1 0 auto; }
+.kaosz-search { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto); }
+.kaosz-catalog { display: grid; gap: 3px; }
+.kaosz-catalog button { text-align: start; }
+.kaosz-candidate > summary { cursor: pointer; padding: .55rem .75rem; }
+.kaosz-candidate > summary strong { margin-inline: .35rem; }
+@media (max-width: 540px) {
+  .kaosz-search { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kaosz-search label { grid-column: 1 / -1; min-height: 2.5rem; }
+}
+.kaosz-skills { width: 100%; min-width: 0; }
+@media (max-width: 540px) {
+  .kaosz-ranks { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .test-app .kaosz-ranks button { min-width: 0; }
+}

@@ -57,3 +57,26 @@ test("the approved ancestry manifest references 118 files without substitutions"
   const deployed = await readdir(root, { recursive: true });
   assert.equal(deployed.filter(name => name.endsWith(".webp")).length, 118);
 });
+
+test("temporary test casting requires all three skills and leaves learned formulas intact", () => {
+  const spell = catalog.find(entry => entry.id === "official:langhivas");
+  const character = {
+    ...apprentice,
+    skills: { Mágiaelmélet: 1, "Mágiahasználat (akadémikus)": 1, Esszenciafelszabadítás: 10 },
+    magic: { activeEp: 80 },
+  };
+  const magic = readMagic(character);
+  const context = { testAccess: true, conditionsConfirmed: true };
+  assert.equal(spellAccess(character, magic, spell, "academic").recorded, false);
+  for (const skill of Object.keys(character.skills)) {
+    const incomplete = { ...character, skills: { ...character.skills, [skill]: 0 } };
+    assert.equal(spellAccess(incomplete, magic, spell, "academic", context).temporary, false, skill);
+  }
+  assert.equal(spellAccess(character, magic, spell, "academic", context).temporary, true);
+  const cast = resolveCast(character, magic, spell, "academic", context,
+    { id: "test-success", roll: 1, recordedAt: date });
+  assert.ok(cast.activeEp < magic.activeEp);
+  assert.deepEqual(cast.acquisitions, []);
+  const banned = { ...magic, restrictedSpells: [{ form: "academic", spellId: spell.id }] };
+  assert.equal(spellAccess(character, banned, spell, "academic", context).allowed, false);
+});
