@@ -363,8 +363,10 @@
 }
 .racial-abilities .trait-item > label {
   display: flex;
+  color: inherit;
   align-items: baseline;
   gap: .5rem;
+  margin-bottom: .25rem;
 }
 .racial-abilities .trait-item input[type="checkbox"] { flex: 0 0 auto; width: auto; }
 .racial-abilities .trait-item small { display: block; padding-inline-start: 1.4rem; }
