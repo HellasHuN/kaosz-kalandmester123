@@ -8,7 +8,9 @@
     "build": "vite build",
     "test": "node --test",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:azure": "vite --config vite.azure.config.js --open /azure.html",
+    "build:azure": "vite build --config vite.azure.config.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
