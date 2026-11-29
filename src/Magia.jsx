@@ -310,6 +310,7 @@ export default function Magia({ character, onSave, ref }) {
   return (
     <section ref={panel} className="panel magic-panel" data-unsaved={editing && JSON.stringify(draft) !== JSON.stringify(saved)}>
       <h2>Mágia és varázslatok</h2>
+      <p><a href="?magia">Összesített kódex megnyitása a tesztkarakterrel</a></p>
       <label className="magic-checkbox">
         <input type="checkbox" checked={gm} onChange={(event) => {
           if (panel.current.querySelector('form[data-unsaved="true"]') &&
