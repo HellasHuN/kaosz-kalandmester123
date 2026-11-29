@@ -19,7 +19,7 @@
 .air-codex *, .air-codex *::before, .air-codex *::after { box-sizing: border-box; }
 .air-codex :is(h1,h2,p,dl) { margin-block: 0 .7rem; }
 .air-codex :is(button,input,select) { font: inherit; }
-.air-codex :is(button,select,input:not([type=checkbox],[type=radio])) {
+.air-codex :where(button,select,input:not([type=checkbox],[type=radio])) {
   max-width: 100%;
   min-height: 42px;
   border-radius: 8px;
@@ -98,3 +98,6 @@
 .air-character :is(button,select) { margin-block: .2rem; padding: .45em .62em; font: inherit; color: #f6ecd8; background: #26394f; border: 3px double #bf9d66; border-radius: 6px; }
 
 .air-km-toggle { margin-left: .8rem; white-space: nowrap; }
+
+.air-dialog fieldset { display: flex; flex-wrap: wrap; gap: .45rem .8rem; }
+.air-dialog fieldset label { margin: 0; }

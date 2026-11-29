@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { BookOpen, Cloud, Search, Wind } from "lucide-react";
 import { availableMagicEp, magicLimits, readMagic, spellAccess } from "../magiaSzabalyok.js";
-import { rollDie } from "../teszt/dice.js";
+import { readPercentileRoll, rollDie } from "../teszt/dice.js";
 import { airPreview, castAirSpell, requestAirSpell, resolveAirReview } from "./casting.js";
 import { airSpells } from "./rules.js";
 import "./codex.css";
@@ -60,26 +60,31 @@ function CastForm({ spell, character, form, onSubmit, onRequest, onClose }) {
   const [value, setValue] = useState(1);
   const [self, setSelf] = useState(true);
   const [kg, setKg] = useState("");
-  const [roll, setRoll] = useState(true);
+  const [roll, setRoll] = useState("auto");
+  const [manual, setManual] = useState("");
   const [confirmed, confirm] = useState(false);
   const id = useId();
   const target = { self, kg: Number(kg) };
   const { cost, readiness, trial } = airPreview(character, spell, form, value, target, confirmed);
-  const ready = readiness.state === "ready" && cost != null && (!roll || trial.target != null);
+  const ready = readiness.state === "ready" && cost != null && (roll === "none" || trial.target != null)
+    && (roll !== "manual" || Number.isFinite(readPercentileRoll(manual)));
   return <dialog className="air-dialog" ref={node => {
     if (node && !node.open) node.showModal();
   }} aria-labelledby={id} onCancel={onClose}>
     <form className="air-paper" onSubmit={event => {
       event.preventDefault();
-      if (ready) onSubmit({ form, value, target, conditionsConfirmed: confirmed }, roll);
+      if (ready) onSubmit({ form, value, target, conditionsConfirmed: confirmed },
+        roll === "manual" ? readPercentileRoll(manual) : roll === "auto" ? rollDie(100) : null);
     }}>
       <header><h2 id={id}>Varázslás – {spell.name}</h2><button type="button" aria-label="Bezárás" onClick={onClose}>×</button></header>
       <fieldset>
-        <legend>Kérsz kockadobást?</legend>
-        <label><input type="radio" name={id} checked={roll} onChange={() => setRoll(true)} /> Igen</label>
-        <label><input type="radio" name={id} checked={!roll} onChange={() => setRoll(false)} /> Nem</label>
+        <legend>Kockadobás</legend>
+        <label><input type="radio" name={id} checked={roll === "auto"} onChange={() => setRoll("auto")} /> Automatikus</label>
+        <label><input type="radio" name={id} checked={roll === "manual"} onChange={() => setRoll("manual")} /> Kézi</label>
+        <label><input type="radio" name={id} checked={roll === "none"} onChange={() => setRoll("none")} /> Dobás nélkül</label>
       </fieldset>
-      {!roll && <p>A dobás nélküli kísérlethez KM-eljárás szükséges.</p>}
+      {roll === "manual" && <label>Dobott érték <input inputMode="numeric" maxLength={3} placeholder="01–100 vagy 00" value={manual} onChange={event => setManual(event.target.value)} required /></label>}
+      {roll === "none" && <p>A dobás nélküli kísérlethez KM-eljárás szükséges.</p>}
       {spell.input && <label>{spell.input.label}
         {spell.input.choices
           ? <select aria-label={spell.input.label} value={value} onChange={event => setValue(Number(event.target.value))}><option value="1">1 óra</option><option value="2">3 óra</option></select>
@@ -161,20 +166,22 @@ export default function AlabastromCodex({ character, updateCharacter, canAdjudic
         <ul className="air-spells">{visible.map(item => <li key={item.id}><button className="air-paper" type="button" aria-pressed={spell?.id === item.id} onClick={() => { select(item.id); setLastId(null); }}>
           <SpellArt spell={item} /><span>{item.name}<small>{knows(item) ? "Rögzített" : "Nincs rögzítve"}</small></span>
         </button></li>)}</ul>
-        {spell ? <div><SpellDetails spell={spell} trial={trial} onCast={() => setCasting(true)} />
+        {spell ? <div>
           {result && <section role="status" className={`air-result ${isSuccess(result) ? "air-success" : result.status === "pending" ? "air-pending" : "air-failure"}`}>
             <h2>{outcomes[result.outcome]}</h2><p>{result.spellName} · {result.cost} Ep</p>
+            {result.roll != null && <p>Dobás: {result.roll} · Célszám: {result.targetNumber}</p>}
             {isSuccess(result) && <p>{spell.effect} Hatóidő: {result.duration}.</p>}
             {result.status === "pending" && <p>KM-elbírálás függőben.</p>}
           </section>}
+          <SpellDetails spell={spell} trial={trial} onCast={() => setCasting(true)} />
         </div> : <p className="air-paper air-book" role="status">Nincs a szűrésnek megfelelő varázslat.</p>}
       </div>
     </>}
     {casting && spell && <CastForm key={spell.id} spell={spell} character={character} form={form}
       onClose={() => setCasting(false)} onRequest={(value, target) => {
         updateCharacter(current => requestAirSpell(current, spell, value, target));
-      }} onSubmit={(params, shouldRoll) => {
-        const attempt = { id: crypto.randomUUID(), recordedAt: new Date().toISOString(), roll: shouldRoll ? rollDie(100) : null };
+      }} onSubmit={(params, roll) => {
+        const attempt = { id: crypto.randomUUID(), recordedAt: new Date().toISOString(), roll };
         updateCharacter(current => castAirSpell(current, spell, params, attempt));
         setLastId(attempt.id);
         setCasting(false);

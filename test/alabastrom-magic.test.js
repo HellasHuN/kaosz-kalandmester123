@@ -95,3 +95,29 @@ test("a szakrális Repülés kikérése ugyanazt az Ep-t foglalja és használja
   assert.equal(next.magic.airCastingLog[0].duration, "2 perc");
   assert.equal(next.magic.airCastingLog[0].outcome, "critical-success");
 });
+
+test("minden hivatalos formula sikeres létrehozása pontosan egyszer használ Ep-t", async () => {
+  const { airSpells } = await import("../src/alabastrom/rules.js");
+  const { castAirSpell } = await import("../src/alabastrom/casting.js");
+  const costs = {
+    legkozpont: 10, "vakito-feny": 18, fantomlampas: 1, "a-lelegzo-erdo-fuvallata": 12,
+    rozsdacsapas: 1, energiakorbacs: 21, "elterito-aura": 25, csendgomb: 10,
+    villamcsapas: 55, szelcsend: 18, szikrazapor: 12, "villamlo-szem": 5,
+    repules: 5, gombvillam: 50, forgoszel: 90, "ostest-leg": 80,
+  };
+  for (const spell of airSpells) {
+    const character = {
+      stats: [55, 55, 55, 260, 60],
+      skills: { "Mágiaelmélet": 10, "Mágiahasználat (akadémikus)": 10, "Esszenciafelszabadítás": 10 },
+      magic: { activeEp: 100, acquisitions: [{ spellId: spell.id, form: "academic" }] },
+    };
+    const params = { form: "academic", value: 1, target: { self: true }, conditionsConfirmed: true };
+    const event = { id: spell.id, roll: 2 };
+    const result = castAirSpell(character, spell, params, event);
+    assert.equal(result.magic.activeEp, 100 - costs[spell.id.slice(9)], spell.name);
+    assert.equal(result.magic.airCastingLog[0].outcome, "success", spell.name);
+    assert.equal(castAirSpell(result, spell, params, event), result);
+    const unknown = { ...character, magic: { ...character.magic, acquisitions: [] } };
+    assert.equal(castAirSpell(unknown, spell, params, event), unknown);
+  }
+});

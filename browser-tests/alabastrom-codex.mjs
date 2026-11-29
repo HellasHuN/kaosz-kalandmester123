@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? "/usr/bin/chromium", args: ["--no-sandbox"] });
 const url = process.env.ALABASTROM_URL ?? "http://127.0.0.1:4178/alabastrom.html";
 const spells = ["legkozpont", "vakito-feny", "fantomlampas", "a-lelegzo-erdo-fuvallata", "rozsdacsapas", "energiakorbacs", "elterito-aura", "csendgomb", "villamcsapas", "szelcsend", "szikrazapor", "villamlo-szem", "repules", "gombvillam", "forgoszel", "ostest-leg"];
-const fixture = [{ id: "air-test", name: "Légmágus · tesztkarakter", stats: [55, 55, 55, 260, 60], playStatus: "playing",
+const fixture = [{ id: "air-test", name: "Légmágus · tesztkarakter", stats: [55, 55, 55, 380, 60], playStatus: "playing",
   skills: { "Mágiaelmélet": 10, "Mágiahasználat (akadémikus)": 10, "Esszenciafelszabadítás": 10 },
-  magic: { activeEp: 127, shield: 24, academicSpecialization: { codex: "Alabástrom" },
+  magic: { activeEp: 170, shield: 24,
     acquisitions: spells.map(spellId => ({ spellId: "official:" + spellId, form: "academic" })) } }];
 const errors = [];
-for (const [label, width, height] of [["asztali", 1280, 1000], ["mobil", 390, 844]]) {
+const directory = "docs/screenshots/alabastrom-kodex";
+await mkdir(directory, { recursive: true });
+const costs = [10, 18, 1, 12, 1, 21, 25, 10, 55, 18, 12, 5, 5, 50, 90, 80];
+for (const [label, width, height] of [["asztali", 1440, 900], ["mobil", 390, 844]]) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(url);
@@ -21,11 +25,20 @@ for (const [label, width, height] of [["asztali", 1280, 1000], ["mobil", 390, 84
   await page.evaluate(() => { Math.random = () => 0.25; });
   await page.getByRole("heading", { name: "Alabástrom kódex" }).waitFor();
   assert.equal(await page.locator(".air-spells button").count(), 16);
-  for (const id of spells) {
+  page.setDefaultTimeout(6000);
+  const capture = (name) => page.screenshot({ path: `${directory}/${label}-${name}.png` });
+  await capture("kodex");
+  await page.locator(".air-spells").scrollIntoViewIfNeeded();
+  await capture("varazslatlista");
+  for (const [index, id] of spells.entries()) {
     const entry = page.locator(`.air-spells button:has(img[src$="/${id}.webp"])`);
     await entry.click();
     assert.equal(await page.locator(".air-details img").evaluate(img => new URL(img.src).pathname.split("/").at(-1)), id + ".webp");
     assert.equal(await page.locator(".air-details dt").count(), 9);
+    assert.equal(await page.locator(".air-details img").evaluate(img => img.complete && img.naturalWidth > 0), true);
+    await page.getByRole("button", { name: "Elvarázsol" }).click();
+    assert.match(await page.locator("dialog").innerText(), new RegExp(`Számított esszenciaköltség\\s+${costs[index]} Ep`));
+    await page.getByRole("button", { name: "Mégsem" }).click();
   }
   await page.getByLabel("Név szerinti keresés").fill("szelcsend");
   assert.equal(await page.locator(".air-spells button").count(), 1);
@@ -39,17 +52,47 @@ for (const [label, width, height] of [["asztali", 1280, 1000], ["mobil", 390, 84
   assert.match(await page.locator("dialog").innerText(), /36 Ep/);
   await page.getByRole("checkbox", { name: /komponenseket/ }).check();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await page.screenshot({ path: `docs/alabastrom/${label}-varazslas.png` });
+  await capture("varazslasi-panel");
   await page.getByRole("button", { name: "Varázslás indítása" }).click();
   await page.getByRole("heading", { name: "Sikeres varázslás" }).waitFor();
   assert.match(await page.locator(".air-result").innerText(), /3 óra/);
+  await page.locator(".air-result").scrollIntoViewIfNeeded();
+  await capture("sikeres");
+  await page.getByRole("button", { name: /Őstest/ }).click();
+  await page.getByRole("button", { name: "Elvarázsol" }).click();
+  await page.getByRole("radio", { name: "Kézi" }).check();
+  await page.getByRole("checkbox", { name: /komponenseket/ }).check();
+  const face = page.getByLabel("Dobott érték");
+  await face.fill("101");
+  assert.equal(await page.getByRole("button", { name: "Varázslás indítása" }).isDisabled(), true);
+  await face.fill("99");
+  await page.getByRole("button", { name: "Varázslás indítása" }).click();
+  await page.getByRole("heading", { name: "Sikertelen varázslás" }).waitFor();
+  await page.locator(".air-result").scrollIntoViewIfNeeded();
+  await capture("sikertelen");
+  await page.getByRole("button", { name: /Szélcsend/ }).click();
+  await page.getByRole("button", { name: "Elvarázsol" }).click();
+  await page.getByRole("radio", { name: "Dobás nélkül" }).check();
+  await page.getByRole("checkbox", { name: /komponenseket/ }).check();
+  await page.getByRole("button", { name: "Varázslás indítása" }).click();
+  await page.getByRole("heading", { name: "KM-elbírálásra vár" }).waitFor();
   await page.reload();
+  await page.getByRole("checkbox", { name: "KM-nézet" }).check();
   await page.getByRole("button", { name: "Varázskönyv" }).click();
+  await page.getByRole("button", { name: "KM-döntés mentése" }).scrollIntoViewIfNeeded();
+  await capture("varazskonyv-km");
+  await page.getByLabel("Következmény").fill("A kísérlet sikertelen.");
+  await page.getByRole("button", { name: "KM-döntés mentése" }).click();
+  assert.match(await page.locator(".air-book ol").innerText(), /A kísérlet sikertelen/);
+  const magic = await page.evaluate(() => JSON.parse(localStorage.getItem("kaosz-karakterek"))[0].magic);
+  assert.equal(magic.airCastingLog.length, 3);
+  assert.equal(magic.activeEp, 170 - 36 - 80 - 18);
   assert.match(await page.locator(".air-book ol").innerText(), /Szélcsend.*36 Ep/);
   await page.getByRole("button", { name: "Varázslatok", exact: true }).click();
   await page.getByRole("button", { name: /Fantomlámpás/ }).click();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await page.screenshot({ path: `docs/alabastrom/${label}-kodex.png` });
+  await page.locator(".air-details").scrollIntoViewIfNeeded();
+  await capture("adatlap");
   await page.close();
 }
 await browser.close();
