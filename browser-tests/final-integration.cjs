@@ -1,0 +1,155 @@
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs/promises");
+const { chromium } = require("playwright-core");
+const fixture = require("../public/test-characters.json");
+const url = process.env.PREVIEW_URL ?? "http://127.0.0.1:4199/";
+
+async function verify(browser, width, height) {
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: width === 390, hasTouch: width === 390 });
+  const external = [];
+  await context.route("**/*", route => {
+    if (new URL(route.request().url()).origin === new URL(url).origin) return route.continue();
+    external.push(route.request().url());
+    return route.abort();
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("dialog", dialog => dialog.type() === "prompt" ? dialog.accept("Integrációs teszt") : dialog.accept());
+  page.setDefaultTimeout(25000);
+  const button = (name, scope = page) => scope.getByRole("button", { name, exact: true });
+  const shot = async name => {
+    if (!process.env.SCREENSHOT_DIR) return;
+    const directory = path.join(process.env.SCREENSHOT_DIR, `${width}x${height}`);
+    await fs.mkdir(directory, { recursive: true });
+    await page.screenshot({ path: path.join(directory, name + ".png"), animations: "disabled" });
+  };
+  await page.goto(url);
+  await page.evaluate(characters => localStorage.setItem("kaosz-karakterek", JSON.stringify(characters)), fixture);
+  await page.reload();
+  await page.getByRole("heading", { name: "Főmenü", exact: true }).waitFor();
+  assert.equal(await button("Játék").count(), 0);
+  await shot("01-fomenu");
+  await button("Új karakter létrehozása").click();
+  await page.getByLabel("Faj", { exact: true }).selectOption("Ember");
+  await page.getByLabel("Nem", { exact: true }).selectOption("Nő");
+  await page.getByLabel("Életkor", { exact: true }).selectOption("30");
+  await shot("02-nyitooldal");
+  await page.reload();
+  assert.equal(await page.getByLabel("Nem", { exact: true }).inputValue(), "Nő");
+  await button("Jóváhagyás és tovább").click();
+  await page.getByLabel("Karakter neve").fill("Új karakterpróba");
+  await shot("03-karakteralkotas");
+  assert.ok((await page.locator(".general-portrait").getAttribute("src")).endsWith("race-04.webp"));
+  await page.reload();
+  assert.equal(await page.getByLabel("Karakter neve").inputValue(), "Új karakterpróba");
+  await page.getByRole("navigation", { name: "Alkalmazásnavigáció" }).getByRole("button", { name: "Vissza", exact: true }).click();
+  await button("Jóváhagyás és tovább").waitFor();
+  assert.equal(await page.getByLabel("Nem", { exact: true }).inputValue(), "Nő");
+  await page.goForward();
+  assert.equal(await page.getByLabel("Karakter neve").inputValue(), "Új karakterpróba");
+  await button("KARAKTER MENTÉSE").click();
+  assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("kaosz-karakterek"))
+    .some(record => record.name === "Új karakterpróba" && record.gender === "Nő")));
+  await page.getByRole("navigation", { name: "Alkalmazásnavigáció" }).getByRole("button", { name: "Főmenü" }).click();
+  await button("Betöltés").click();
+  await page.locator(".final-general").waitFor();
+  await shot("04-altalanos");
+  const navigation = page.getByRole("navigation", { name: "Karakterlap oldalai" });
+  await button("Jártasságok", navigation).click();
+  await page.getByRole("heading", { name: "Káosz – Jártasságok" }).waitFor();
+  await shot("05-jartassagok");
+  await button("Szerkesztés").click();
+  await page.getByLabel("Jártasság keresése").fill("Úszás");
+  await button("Úszás").click();
+  await page.getByRole("button", { name: /Hozzáadás/ }).first().click();
+  await button("KM jóváhagyása (TESZT)").click();
+  await button("Véglegesítés").click();
+  const roster = () => page.evaluate(() => JSON.parse(localStorage.getItem("kaosz-karakterek")));
+  assert.equal((await roster())[0].skills.Úszás, 1);
+  assert.ok((await roster())[0].jp < 6000);
+  await button("Felszerelés", navigation).click();
+  await page.getByRole("region", { name: "Felszerelés kezelése" }).waitFor();
+  await shot("06-felszereles");
+  await button("Szerkesztés").click();
+  await button("+ Új tárgy").click();
+  await page.getByLabel("Tárgy").selectOption("jidori-csillag");
+  await button("+ Hozzáadás").click();
+  await button("Véglegesítés").click();
+  assert.ok((await roster())[0].equipment.items.some(item => item.catalogId === "jidori-csillag"));
+  await button("Mágia", navigation).click();
+  const codices = page.getByRole("navigation", { name: "Kódexek" });
+  assert.equal(await button("Összesített kódex", codices).getAttribute("aria-pressed"), "true");
+  assert.ok(await codices.evaluate(node => node.scrollWidth > node.clientWidth));
+  await shot("07-magia-osszesitett");
+  const names = ["Kódexfüggetlen", "Skarlát", "Azúr", "Alabástrom", "Gránit", "Smaragd", "Fekete", "Ezüst", "Kígyókő", "Arany"];
+  for (const [index, name] of names.entries()) {
+    await button(name, codices).click();
+    await button(`${name} saját nézete`).click();
+    await page.getByRole("heading", { name: `${name} kódex`, exact: true }).waitFor();
+    await shot(`08-kodex-${index + 1}-${name}`);
+  }
+  await page.reload();
+  assert.equal(await button("Arany", codices).getAttribute("aria-pressed"), "true");
+  await button("Skarlát", codices).click();
+  await page.getByRole("button", { name: /Lánghívás/ }).first().click();
+  await page.getByRole("button", { name: /Varázslás/ }).first().click();
+  await page.getByLabel(/feltételeket és komponenseket/).check();
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem("kaosz-karakterek"))[0].magic);
+  await page.getByLabel("Kézi k100").fill("1");
+  await button("Kézi dobás rögzítése").click();
+  await page.getByText(/Ep elszámolva/).first().waitFor();
+  assert.equal((await read()).castingLog.length, 1);
+  assert.ok((await read()).activeEp < 120);
+  await shot("09-varazslas");
+  const afterSuccess = (await read()).activeEp;
+  await button("Új próba").click();
+  await page.getByLabel("Kézi k100").fill("00");
+  await button("Kézi dobás rögzítése").click();
+  await page.getByText("KM elbírálására vár", { exact: false }).first().waitFor();
+  assert.equal((await read()).activeEp, afterSuccess);
+  assert.equal((await read()).castingLog.at(-1).status, "pending");
+  await button("Mágiaelőzmények").click();
+  await shot("10-magiaelozmenyek");
+  await button("Általános", navigation).click();
+  await button("Szerkesztés").click();
+  await page.getByLabel("Karakter neve").fill("Arel · Átírási próba");
+  await page.reload();
+  assert.equal(await page.getByLabel("Karakter neve").inputValue(), "Arel · Átírási próba");
+  await button("Mégse").click();
+  assert.equal(await page.getByLabel("Karakter neve").count(), 0);
+  await button("Karakterlap menü").click();
+  await button("Beállítások", page.getByRole("dialog", { name: "Karakterlap menü" })).click();
+  await button("Vissza a főmenübe").click();
+  await page.getByRole("button", { name: /Léna · Vándor/ }).click();
+  await button("Törlés").click();
+  await button("Igen, tovább").click();
+  await button("Életben marad").click();
+  await button("Bezárás").click();
+  assert.equal(await page.getByRole("button", { name: /Léna · Vándor/ }).count(), 1);
+  await button("Kalandmester").click();
+  await button("Karakterlap megnyitása").click();
+  await button("Mágia", navigation).click();
+  await button("Mágiaelőzmények").click();
+  await page.getByLabel("KM Ep-veszteség").fill("2");
+  await page.getByLabel("Következmény").fill("A láng kialudt.");
+  await button("KM elbírálás rögzítése").click();
+  await page.getByText("A láng kialudt.", { exact: false }).waitFor();
+  assert.equal((await read()).activeEp, afterSuccess - 2);
+  assert.equal(await button("KM elbírálás rögzítése").count(), 0);
+  await shot("11-km-elbiralas");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(external, []);
+  await context.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium", args: ["--no-sandbox"] });
+  try {
+    for (const [width, height] of [[390, 844], [1440, 900]]) {
+      await verify(browser, width, height);
+      console.log(`TESZT 1.0 és offline hálózati ellenőrzés PASS ${width}×${height}`);
+    }
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

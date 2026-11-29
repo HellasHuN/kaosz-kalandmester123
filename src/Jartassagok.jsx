@@ -1,307 +1,307 @@
-import { legacyTheoryNames } from "./teszt/academic.js";
+import { approveCharacterOverrides } from "./characterOverrides.js";
+import { useState } from "react";
 import { devotionError, devotionSkill } from "./elhivatottsag.js";
-import ElhivatottsagValaszto from "./ElhivatottsagValaszto.jsx";
-import { useEffect, useImperativeHandle, useRef, useState } from "react";
-import { jpKoltsegek } from "./jpKoltsegek.js";
-import { skillPrices } from "./jpSzamitas.js";
-import { cancelTraining, changeDevotionInPlay, committedJp, completeTraining, firstInvalidTrainingChange, relatedAttribute, serializeSkills, skillRows, trainingQuote } from "./jartassagFejlesztes.js";
-import { devotionPrerequisiteMessage, firstInvalidSkillChange, learningMethods, skillPrerequisiteMessage } from "./jartassagElofeltetelek.js";
 import { maxHealth } from "./eletero.js";
-import { packageGrants } from "./kepzesiCsomagok.js";
-import { artSkillName, clarifySpecialization, genericSpecializations, hasWeaponFoundation, racialWeaponTraining, specialization, specializationLearningRank,
-  specializationNames, specializationRefinementOptions } from "./jartassagSzakosodasok.js";
+import { conditionalPrerequisites, devotionPrerequisiteMessage, learningMethods, skillPrerequisiteMessage, firstInvalidSkillChange, verifiedPrerequisites } from "./jartassagElofeltetelek.js";
+import { cancelTraining, changeDevotionInPlay, committedJp, completeTraining, firstInvalidTrainingChange, serializeSkills, skillRows, trainingQuote } from "./jartassagFejlesztes.js";
+import { categories, skillCatalog, skillEntry, skillMatches } from "./jartassagKatalogus.js";
+import { baseSkillName, clarifySpecialization, genericSpecializations, hasWeaponFoundation, racialWeaponTraining, specialization, specializationLearningRank, specializationRefinementOptions, weaponTrainingRestriction } from "./jartassagSzakosodasok.js";
+import { skillRequirement } from "./jpSzamitas.js";
+import { availableMagicEp, magicLimits, readMagic } from "./magiaSzabalyok.js";
 import "./Jartassagok.css";
 
-const ordinarySkills = Object.keys(jpKoltsegek).filter((name) => !legacyTheoryNames.has(name) &&
-  !genericSpecializations.has(name));
-const icons = { Fizikum: 0, Rátermettség: 1, Ügyesség: 3, Reflex: 4, Tudat: 9, Intelligencia: 8, Lelkierő: 14, Esszencia: 11, Varázserő: 11 };
-const blank = { level: 0, prices: [], note: "", estimated: false, training: null };
+const blank = { level: 0, prices: [], note: "", training: null };
+const ranks = Array.from({ length: 10 }, (_, index) => index + 1);
+const count = new Intl.NumberFormat("hu");
+const methods = {
+  mentor: "Mentorral",
+  practice: "Gyakorlással",
+  "practice-foundation": "Önálló alapozás",
+  "practice-after-mentor": "Gyakorlással, mentor által tanított alapokra",
+};
+const nav = [[1, "♙", "Általános"], [2, "⚔", "Jártasságok"], [4, "✧", "Mágia"], [3, "▣", "Felszerelés"], [5, "⚙", "Egyéb"]];
 
-export default function Jartassagok({ character, onSave, ref }) {
-  const [draft, setDraft] = useState(null);
+function SkillArt({ name }) {
+  const { tile } = skillEntry(name);
+  return <span className="kaosz-skill-art" aria-hidden="true"
+    style={{ backgroundPosition: `${tile % 4 * 100 / 3}% ${Math.floor(tile / 4) * 100 / 3}%` }} />;
+}
+
+export default function Jartassagok({ character, onSave, onNavigate, editing = false, creation = false, children, kmMode = false }) {
   const [query, setQuery] = useState("");
-  const [candidate, setCandidate] = useState("");
+  const [category, setCategory] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState("name");
+  const [selected, select] = useState("");
+  const [target, setTarget] = useState(null);
   const [method, setMethod] = useState("mentor");
-  const [clarifiedCharacter, setClarifiedCharacter] = useState(null);
-  const [scroll, setScroll] = useState(0);
-  const table = useRef(null);
-  const trainingForm = useRef(null);
-  useEffect(() => {
-    if (candidate) trainingForm.current?.focus();
-  }, [candidate]);
-  const original = clarifiedCharacter ?? character;
-  const trainingGrants = packageGrants(original.trainingPackages);
-  const racialWeapon = racialWeaponTraining(original);
-  const saved = skillRows(original);
-  const rows = draft ?? saved;
-  const editing = draft !== null;
-  const changed = editing && (clarifiedCharacter !== null || JSON.stringify(rows) !== JSON.stringify(saved));
-  const remaining = (character.jp ?? 0) + committedJp(saved) - committedJp(rows);
-  const acquired = Object.fromEntries(Object.entries(rows).map(([name, row]) => [name, row.level]));
-  const skillCharacter = { ...original, skills: acquired,
-    skillFoundations: Object.fromEntries(Object.entries(rows).map(([name, row]) => [name, row.foundation])) };
-  const quote = candidate ? trainingQuote(skillCharacter, candidate, rows[candidate]?.level ?? 0, method) : null;
-  const prerequisite = quote ? skillPrerequisiteMessage(acquired, candidate, quote.level, skillCharacter) : "";
-  const methods = candidate ? learningMethods(candidate, specializationLearningRank(candidate, acquired[candidate] ?? 0, skillCharacter),
-    rows[candidate]?.foundation) : [];
-  const search = query.trim().toLocaleLowerCase("hu");
-  const choices = [...ordinarySkills, ...specializationNames].filter((name) =>
-    !rows[name]?.level && !rows[name]?.training && trainingQuote(skillCharacter, name, 0) &&
-    hasWeaponFoundation(skillCharacter, specialization(name)) &&
-    !(rows.Művészet?.level && name === artSkillName(character.racialSpecializations?.artGenre) &&
-      character.race === "Elf" && character.subrace === "Erdei elf") &&
-    search && name.toLocaleLowerCase("hu").includes(search));
+  const [panel, setPanel] = useState("");
+  const [error, setError] = useState("");
+  const rows = skillRows(character);
+  const learned = Object.keys(rows).filter((name) => rows[name].level > 0 && name !== devotionSkill);
+  const pending = Object.keys(rows).filter((name) => rows[name].training);
+  const candidate = selected || learned[0] || skillCatalog[0];
+  const row = rows[candidate] ?? blank;
+  const entry = skillEntry(candidate);
+  const rank = specializationLearningRank(candidate, row.level, character);
+  const availableMethods = learningMethods(candidate, rank, row.foundation);
+  const option = availableMethods.includes(method) ? method : "mentor";
+  const quote = !genericSpecializations.has(candidate) && hasWeaponFoundation(character, specialization(candidate))
+    ? trainingQuote(character, candidate, row.level, option) : null;
+  const targetLevel = target ?? quote?.level ?? row.level;
+  const prerequisite = quote ? skillPrerequisiteMessage(character.skills, candidate, quote.level, character) : "";
+  const balance = character.jp ?? 0;
+  const base = baseSkillName(candidate);
+  const requirements = verifiedPrerequisites[base]?.skills ?? [];
+  const alternatives = conditionalPrerequisites[candidate]?.alternatives ?? [];
+  const raceRestriction = weaponTrainingRestriction(character, candidate);
+  const racialWeapon = racialWeaponTraining(character);
+  const magic = readMagic(character);
+  const ep = magicLimits(character);
+  const resources = [
+    ["♨", "Aktív Ep", `${magic.activeEp ?? "—"} / ${ep.activeEp}`],
+    ["◇", "Esszenciapajzs", `${magic.shield ?? "—"} / ${ep.shield}`],
+    ["◎", "Felsz. Ep", ep.release],
+    ["◉", "Szabad Ep", availableMagicEp(character, magic) ?? "—"],
+  ];
 
-  function setTableScroll(value) {
-    const target = table.current;
-    target.scrollTop = value * (target.scrollHeight - target.clientHeight) / 100;
+  function compare(a, b) {
+    const levels = (rows[b]?.level ?? 0) - (rows[a]?.level ?? 0);
+    return (sort === "level" && levels) || a.localeCompare(b, "hu");
   }
 
-  function cancel() {
-    setDraft(null);
-    setClarifiedCharacter(null);
-    setQuery("");
-    setCandidate("");
-  }
+  const results = [...new Set([...skillCatalog, ...learned])].filter((name) =>
+    (!category || skillEntry(name).category === category) && skillMatches(name, query) &&
+    (filter === "all" || (filter === "learned") === Boolean(rows[name]?.level))).sort(compare);
 
-  function clarify(name, next) {
-    if (Object.hasOwn(rows, next)) return;
-    const renamed = clarifySpecialization(original, name, next);
-    if (!renamed) return;
-    setClarifiedCharacter(renamed);
-    setDraft(Object.fromEntries(Object.entries(rows).map(([key, value]) => [key === name ? next : key, value])));
-    if (candidate === name) setCandidate("");
-  }
-
-  function chooseTraining(name) {
+  function choose(name) {
+    select(name);
     setMethod("mentor");
-    setCandidate(name);
+    setTarget(null);
+    setError("");
+    setPanel("");
   }
 
-  function update(name, change) {
-    setDraft((previous) => ({ ...previous, [name]: change(previous[name] ?? blank) }));
-  }
-
-  function startTraining(event) {
-    event.preventDefault();
-    if (!quote || prerequisite || quote.cost > remaining || rows[candidate]?.training) return;
-    const fields = new FormData(event.currentTarget);
-    const mentor = Number(fields.get("mentor"));
-    if (!fields.has("verified") || (method === "mentor" &&
-        (!Number.isSafeInteger(mentor) || mentor < quote.mentorLevel || mentor > 10))) return;
-    update(candidate, (row) => ({ ...row, training: {
-      level: quote.level, cost: quote.cost, method, ...(method === "mentor" && { mentor }), ...(quote.relearn && { relearn: true }),
-      ...(quote.from && { from: quote.from }),
-    } }));
-    setCandidate("");
-    setQuery("");
-  }
-
-  function approve(name) {
-    const training = saved[name]?.training;
-    if (!training || rows[name]?.training !== training) return;
-    const error = skillPrerequisiteMessage(acquired, name, training.level, skillCharacter);
-    if (error) { window.alert(error); return; }
-    const mentor = training?.method == null || training.method === "mentor";
-    if (!window.confirm(mentor
-      ? "Kalandmesteri jóváhagyás. Teljesültek a tanulás előfeltételei, és sikeres volt az Oktatás próba?"
-      : "Kalandmesteri jóváhagyás. Az alapkönyv szerinti gyakorlás és minden előfeltétel teljesült?")) return;
-    update(name, (row) => completeTraining(row, name));
-  }
-
-  function withdrawTraining(name) {
-    setDraft((previous) => {
-      const row = cancelTraining(previous[name]);
-      const next = { ...previous, [name]: row };
-      if (!row.level && !row.note && !row.sunk) delete next[name];
-      return next;
-    });
-  }
-
-  function save() {
-    if (remaining < 0 && changed) {
-      window.alert("A módosításokhoz nincs elég Jp.");
-      return false;
-    }
-    if (candidate) {
-      window.alert("Indítsd el a kiválasztott fejlesztést, vagy zárd be a fejlesztési űrlapot.");
-      return false;
-    }
-    if (changed) {
-      const [levels, paid, byLevel, estimated, training, notes, foundations, sunk] = serializeSkills(rows);
-      const nextMaximum = maxHealth({ ...original, skills: levels,
-        skillEffectBaseline: original.skillEffectBaseline ?? original.skills ?? {} });
-      if (nextMaximum < maxHealth(character) && character.currentFp > nextMaximum) {
-        window.alert("Előbb csökkentsd az aktuális életerőt az új maximumra.");
-        return false;
-      }
-      const invalid = firstInvalidSkillChange(levels, original.skills, skillCharacter, original, {}, { retainAfterDevotionLoss: true }) ||
-        firstInvalidTrainingChange(training, levels, skillCharacter, original) ||
-        Object.entries(original.skillTraining ?? {}).map(([name, record]) =>
-          record.relearn && original.skillFoundations?.[name] === "practice" && levels[name] &&
-            !foundations[name] && !training[name]
-            ? skillPrerequisiteMessage(levels, name, record.level, skillCharacter) : "").find(Boolean);
-      if (invalid) { window.alert(invalid); return false; }
-      onSave(character, levels, remaining, paid, byLevel, estimated, training, notes, foundations, sunk, original);
-    }
-    cancel();
+  function save(name, next, original = character) {
+    const nextRows = { ...skillRows(original), [name]: next };
+    const jp = balance + committedJp(rows) - committedJp(nextRows);
+    const [skills, paid, byLevel, estimated, training, notes, foundations, sunk] = serializeSkills(nextRows);
+    const nextCharacter = { ...original, skills, skillFoundations: foundations,
+      skillEffectBaseline: character.skillEffectBaseline ?? character.skills ?? {} };
+    const invalid = jp < 0 ? "A módosításhoz nincs elég Jp."
+      : firstInvalidSkillChange(skills, original.skills, nextCharacter, original, {}, { retainAfterDevotionLoss: true })
+        || firstInvalidTrainingChange(training, skills, nextCharacter, original)
+        || (maxHealth(nextCharacter) < maxHealth(character) && character.currentFp > maxHealth(nextCharacter)
+          ? "Előbb csökkentsd az aktuális életerőt az új maximumra." : "");
+    if (invalid) { setError(invalid); return false; }
+    onSave(character, skills, jp, paid, byLevel, estimated, training, notes, foundations, sunk, original);
+    setError("");
     return true;
   }
 
-  useImperativeHandle(ref, () => ({ start: () => setDraft(saved), save, cancel }));
+  function refine(name, next) {
+    if (!next || Object.hasOwn(rows, next)) return;
+    const original = clarifySpecialization(character, name, next);
+    if (original && save(next, skillRows(original)[next], original) && candidate === name) choose(next);
+  }
 
-  return (
-    <section className="skills-reference" data-unsaved={changed || Boolean(candidate)}>
-      <h2>Jártasságok</h2>
-      <div className="skills-reference-table-frame">
-      <div className="skills-reference-scroll" ref={table} tabIndex={0} aria-label="Jártasságtáblázat görgetése"
-        onScroll={(event) => {
-          const target = event.currentTarget;
-          setScroll(target.scrollHeight > target.clientHeight
-            ? target.scrollTop * 100 / (target.scrollHeight - target.clientHeight) : 0);
-        }}>
-        <table>
-          <colgroup><col /><col /><col /><col /><col /></colgroup>
-          <thead><tr>
-            <th scope="col">Jártasság</th><th scope="col">Kapcsolódó főérték</th><th scope="col">Aktuális szint</th>
-            <th scope="col">Fejlesztés (következő szint)</th><th scope="col">Megjegyzés</th>
-          </tr></thead>
-          <tbody>
-            {Object.entries(rows).filter(([, row]) => row.level || row.training || row.note).map(([name, row]) => {
-              const attribute = relatedAttribute(name);
-              const devotionNotice = row.level && devotionPrerequisiteMessage(acquired, name, row.level, skillCharacter);
-              const pendingPrerequisite = row.training && skillPrerequisiteMessage(acquired, name, row.training.level, skillCharacter);
-              const next = !genericSpecializations.has(name) && trainingQuote(skillCharacter, name, row.level);
-              const nextPrerequisite = next && skillPrerequisiteMessage(acquired, name, next.level, skillCharacter);
-              const maximum = skillPrices(name)?.length;
-              const unavailable = genericSpecializations.has(name) ? "Előbb pontosítsd a szakosodást."
-                : name === devotionSkill ? "Az Elhivatottság KM-jóváhagyással módosítható a táblázat alatt."
-                  : legacyTheoryNames.has(name) ? "Továbbfejlesztés az általános Mágiaelméletnél."
-                    : maximum && row.level >= maximum ? `Elérte a maximumot (${maximum}. szint).`
-                      : "Ehhez a jártassághoz itt nem indítható képzés.";
-              const item = specialization(name);
-              const unknownWeaponBranches = name === "Fegyverforgatás" && row.level > 1;
-              const minimum = Math.max(specializationLearningRank(name, 0, skillCharacter) + 1, original.creationRacialSkills?.[name] ?? 0, trainingGrants[name] ?? 0);
-              const hasBranches = Object.entries(rows).some(([key, value]) =>
-                specialization(key)?.foundation === name && (value.level || value.training));
-              const refinements = editing && genericSpecializations.has(name)
-                ? specializationRefinementOptions(original, name).filter((key) => !Object.hasOwn(rows, key)) : [];
-              return <tr key={name}>
-                <th scope="row">
-                  <span className="skill-reference-icon" aria-hidden="true" style={{ "--skill-icon": icons[attribute] ?? 8 }} />
-                  {name}
-                  {devotionNotice ? <small> · {devotionNotice}</small> : null}
-                  {trainingGrants[name] > 0 && <small> · Csomagszint {trainingGrants[name]}</small>}
-                  {item?.group && <small> ({item.group})</small>}
-                  {item && row.level > 0 && <small> · {row.prices.reduce((sum, amount) => sum + amount, 0)} Jp</small>}
-                  {unknownWeaponBranches && <small> · A mentett támadó- és védőszint pontosítása szükséges</small>}
-                  {refinements.length > 0 && <select value="" aria-label={`${name} szakosodás pontosítása`}
-                    onChange={(event) => clarify(name, event.target.value)}>
-                    <option value="">Szakosodás pontosítása</option>
-                    {refinements.map((key) => <option key={key}>{key}</option>)}
-                  </select>}
-                </th>
-                <td>{attribute ?? "—"}</td>
-                <td className="skill-reference-centered">
-                  {editing && name !== devotionSkill && !legacyTheoryNames.has(name) && !unknownWeaponBranches && !row.training && row.level > minimum ? (
-                    <select aria-label={`${name} szintcsökkentése`} value={row.level} onChange={(event) => {
-                      const level = Number(event.target.value);
-                      update(name, (previous) => ({ ...previous, level, prices: previous.prices.slice(0, level) }));
-                    }}>
-                      {Array.from({ length: row.level - minimum + 1 }, (_, index) => <option key={index + minimum}>{index + minimum}</option>)}
-                    </select>
-                  ) : <span className="skill-reference-level">{row.level || "—"}</span>}
-                </td>
-                <td className="skill-reference-centered">
-                  {row.training ? <>
-                    <span className="skill-reference-progress"><span aria-hidden="true">⌛</span> Folyamatban → {row.training.level}</span>
-                    {pendingPrerequisite && <small> · {pendingPrerequisite}</small>}
-                    {editing && saved[name]?.training !== row.training && <p>Véglegesítsd a karakterlapot a jóváhagyás előtt.</p>}
-                    {editing && saved[name]?.training === row.training &&
-                      <button type="button" disabled={Boolean(pendingPrerequisite)} onClick={() => approve(name)}>Jóváhagyás</button>}
-                    {editing && <button type="button" onClick={() => withdrawTraining(name)}>Fejlesztés visszavonása</button>}
-                  </> : next ? <>
-                    <span>{next.relearn ? "Mentoros újratanulás" : `${next.level}. szint`} · {next.cost} Jp</span>
-                    {nextPrerequisite && <p>{nextPrerequisite}</p>}
-                    {next.cost > remaining && <p>A mentoros képzéshez nincs elég Jp.</p>}
-                    {editing && <button type="button" onClick={() => chooseTraining(name)}>
-                      {next.relearn ? "Újratanulás előkészítése" : `Fejlesztés → ${next.level}`}
-                    </button>}
-                  </> : <span>{unavailable}</span>}
-                </td>
-                <td>{editing ? <>
-                  <input aria-label={`${name} megjegyzése`} maxLength={120} value={row.note}
-                    onChange={(event) => {
-                      const note = event.target.value;
-                      update(name, (previous) => ({ ...previous, note }));
-                    }} />
-                  {name !== devotionSkill && !legacyTheoryNames.has(name) && !unknownWeaponBranches && !row.training && !hasBranches && !original.creationRacialSkills?.[name] && !trainingGrants[name] && row.level > 0 && <button type="button" aria-label={`${name} eltávolítása`}
-                    onClick={() => setDraft((previous) => {
-                      const next = { ...previous };
-                      if (row.sunk) next[name] = { ...blank, sunk: row.sunk };
-                      else delete next[name];
-                      return next;
-                    })}>
-                    ×
-                  </button>}
-                </> : row.note || "—"}</td>
-              </tr>;
-            })}
-            {racialWeapon && <tr><th scope="row">{racialWeapon.name}</th><td>Rátermettség</td>
-              <td>Támadás {racialWeapon.attack} · Védekezés {racialWeapon.defense}</td><td>—</td>
-              <td>{original.racialSpecializationJp ?? "—"} Jp · Faji szakosodás</td></tr>}
-            {!racialWeapon && !Object.values(rows).some((row) => row.level || row.training || row.note) && <tr><td colSpan={5}>Nincs rögzített jártasság.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      <div className="skill-reference-scroll-controls">
-        <button type="button" aria-label="Görgetés felfelé" onClick={() => table.current.scrollBy(0, -100)}>▴</button>
-        <input type="range" aria-label="Jártasságlista görgetési helyzete" min="0" max="100" step="any"
-          value={scroll} onChange={(event) => setTableScroll(Number(event.target.value))} />
-        <button type="button" aria-label="Görgetés lefelé" onClick={() => table.current.scrollBy(0, 100)}>▾</button>
-      </div>
-      </div>
-      {!editing && Object.keys(rows).length > 0 &&
-        <p>A következő szintnél a mentoros ár látható. A képzést a Szerkesztés módban indíthatod.</p>}
-      <p className="skill-reference-budget" aria-live="polite">Elkölthető Jp <strong>{remaining}</strong></p>
-      {editing && <>
-        <ElhivatottsagValaszto level={rows[devotionSkill]?.level ?? 0} maximum={10}
-          onChange={(level, approved) => {
-            const error = devotionError(original, level, approved);
-            if (error) { window.alert(error); return; }
-            update(devotionSkill, (row) => changeDevotionInPlay(original, row, level, approved));
-          }} />
-        {quote && <form className="skill-reference-training" ref={trainingForm} tabIndex={-1} aria-label="Jártasság fejlesztése" key={candidate} onSubmit={startTraining}>
-          <strong>{candidate} · {quote.level}. szint · {quote.cost} Jp</strong>
-          {prerequisite && <p role="status">{prerequisite}</p>}
-          {quote.cost > remaining && <p role="status">Ehhez a képzéshez nincs elég Jp.</p>}
-          <label>Tanulás módja
-            <select value={method} onChange={(event) => setMethod(event.target.value)}>
-              <option value="mentor">Mentorral</option>
-              {methods.includes("practice") && <option value="practice">Gyakorlással (Gy)</option>}
-              {methods.includes("practice-foundation") &&
-                <option value="practice-foundation">Önálló alapozás (M/1, háromszoros ár)</option>}
-              {methods.includes("practice-after-mentor") && <option value="practice-after-mentor">Gyakorlással, a mentor által tanított alapokra (M/1)</option>}
-            </select>
-          </label>
-          {method === "practice-foundation" && <p>A továbblépéshez mentorral újra kell tanulni az első szintet. Az önálló alapozás ára ekkor elvész.</p>}
-          {method === "mentor" && <label>A mentor jártasságszintje
-            <small>Legalább {quote.mentorLevel}. szint</small>
-            <input type="number" name="mentor" min={quote.mentorLevel} max="10" step="1" required />
-          </label>}
-          <label className="magic-checkbox"><input type="checkbox" name="verified" required />
-            {method === "mentor" ? "A Kalandmester ellenőrizte a jártasság előfeltételeit és a mentor Oktatás jártasságát."
-              : "A Kalandmester a jártasság tanulási kódját, az előfeltételeket és a gyakorlás lehetőségét ellenőrizte."}
-          </label>
-          <button type="submit" disabled={!!prerequisite || quote.cost > remaining}>Fejlesztés indítása</button>
-          <button type="button" onClick={() => setCandidate("")}>Mégse</button>
+  function start(event) {
+    event.preventDefault();
+    if (!quote || targetLevel !== quote.level || prerequisite || quote.cost > balance || row.training) return;
+    const fields = new FormData(event.currentTarget);
+    const mentor = Number(fields.get("mentor"));
+    if (!fields.has("verified") || (option === "mentor" &&
+      (!Number.isInteger(mentor) || mentor < quote.mentorLevel || mentor > 10))) return;
+    if (save(candidate, { ...row, training: {
+      ...quote, method: option, ...(option === "mentor" && { mentor }),
+    } })) setPanel("");
+  }
+
+  function approveImmediate() {
+    if (!editing || !quote || targetLevel !== quote.level || prerequisite || quote.cost > balance || row.training) return;
+    const next = completeTraining({ ...row, training: { ...quote, method: option, mentor: quote.mentorLevel } }, candidate);
+    if (next.level !== quote.level) return;
+    const skillApprovals = { ...character.skillApprovals, [candidate]: { source: "test", level: next.level } };
+    if (save(candidate, next, { ...character, skillApprovals })) setPanel("");
+  }
+
+  function overrideRank(event) {
+    event.preventDefault();
+    const level = Number(new FormData(event.currentTarget).get("rank"));
+    if (!editing || !kmMode || !Number.isSafeInteger(level) || level < 0 || level === row.level) return;
+    const original = approveCharacterOverrides(character, [{ field: candidate, before: row.level, after: level }]);
+    if (!original) return;
+    const [skills, paid, byLevel, estimated, training, notes, foundations, sunk] =
+      serializeSkills({ ...rows, [candidate]: { ...row, level, training: null } });
+    onSave(character, skills, balance, paid, byLevel, estimated, training, notes, foundations, sunk, original);
+  }
+
+  function approve(name) {
+    const current = rows[name];
+    const { training } = current;
+    const restriction = skillPrerequisiteMessage(character.skills, name, training.level, character);
+    if (restriction) { setError(restriction); return; }
+    if (window.confirm("A Kalandmester igazolja, hogy a tanulás, a szükséges próba és minden előfeltétel teljesült?")) {
+      const next = completeTraining(current, name);
+      if (next === current) setError("A korábban rögzített fejlesztés szintje ellenőrzést igényel.");
+      else if (save(name, next)) setTarget(null);
+    }
+  }
+
+  function devotion(event) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const level = Number(fields.get("rank"));
+    const approved = fields.has("approved");
+    const invalid = devotionError(character, level, approved);
+    if (invalid) { setError(invalid); return; }
+    const current = rows[devotionSkill] ?? blank;
+    if (save(devotionSkill, changeDevotionInPlay(character, current, level, approved))) setPanel("");
+  }
+
+  function toggle(name) {
+    setPanel(panel === name ? "" : name);
+    setError("");
+  }
+
+  return <section className="kaosz-skills" aria-label="Jártasságok">
+    <header className="kaosz-crown">
+      <button aria-label="Jártasságkatalógus" onClick={() => toggle("catalog")}>▤</button>
+      <h1>Jártasságok</h1>
+      <button aria-label="Súgó" onClick={() => toggle("help")}>?</button>
+    </header>
+    <div className="kaosz-skills-title">
+      <SkillArt name="Mágiaelmélet" />
+      <div><h2>Káosz – Jártasságok</h2><p>Képességek, szakértelmek és gyakorlati tudás.</p></div>
+      <button onClick={() => toggle("catalog")}>⇄ Kódex</button>
+    </div>
+    <dl className="kaosz-resources">{resources.map(([icon, label, amount]) =>
+      <div key={label}><span aria-hidden="true">{icon}</span><dt>{label}</dt><dd>{amount}</dd></div>)}</dl>
+
+    <button className="kaosz-devotion kaosz-active" onClick={() => toggle("devotion")} aria-expanded={panel === "devotion"}>
+      <span aria-hidden="true">✵</span><span><strong>Elhivatottság</strong>
+        <small>{character.religion || magic.patron || "Istenség vagy papság"} · {rows[devotionSkill]?.level ?? 0}. szint</small>
+      </span><span aria-hidden="true">›</span>
+    </button>
+    {panel === "devotion" && editing && <form className="kaosz-inset kaosz-form" onSubmit={devotion}>
+      <label>Elhivatottság szintje<input name="rank" type="number" min="0" max="10" required defaultValue={rows[devotionSkill]?.level ?? 0} /></label>
+      <label><input name="approved" type="checkbox" required /> A Kalandmester jóváhagyta a szintet.</label>
+      <button type="submit">Mentés</button>
+    </form>}
+    {panel === "help" && <p className="kaosz-inset">A szint kiválasztása előnézet. A Hozzáadás a Kalandmester ellenőrzésével indítja el a képzést és foglalja le a Jp-t. A jártasságszint a képzés jóváhagyásakor változik.</p>}
+    {panel === "other" && <p className="kaosz-inset">Az Egyéb oldal a közös integráció során kapcsolható be.</p>}
+
+    <div className="kaosz-categories" aria-label="Jártasságkategóriák">
+      {[["", "Összes"], ...Object.entries(categories)].map(([id, label]) =>
+        <button key={id} aria-pressed={category === id} onClick={() => { setCategory(id); setPanel("catalog"); }}>{label}</button>)}
+    </div>
+    <div className="kaosz-search">
+      <label><span aria-hidden="true">⌕</span><input aria-label="Jártasság keresése" value={query}
+        placeholder="Jártasság keresése…" onChange={(event) => { setQuery(event.target.value); setPanel("catalog"); }} /></label>
+      <button aria-label="Keresés törlése" onClick={() => setQuery("")}>×</button>
+      <button aria-expanded={panel === "filter"} onClick={() => toggle("filter")}>⏷ Szűrő</button>
+      <button aria-pressed={sort === "name"} onClick={() => setSort("name")}>Név ↑</button>
+      <button aria-pressed={sort === "level"} onClick={() => setSort("level")}>Szint ↓</button>
+    </div>
+    {panel === "filter" && <label className="kaosz-inset kaosz-form">Elsajátítás állapota
+      <select value={filter} onChange={(event) => { setFilter(event.target.value); setPanel("catalog"); }}>
+        <option value="all">Összes</option><option value="learned">Elsajátított</option><option value="new">Még tanulható</option>
+      </select>
+    </label>}
+    {panel === "catalog" && <div className="kaosz-inset kaosz-catalog" aria-label="Keresési találatok">
+      {results.length ? results.map((name) =>
+        <button key={name} onClick={() => choose(name)}>{name}{rows[name]?.level ? ` · ${rows[name].level}. szint` : ""}</button>)
+        : <p>Nincs találat.</p>}
+    </div>}
+
+    <article className="kaosz-candidate">
+      <h2>Kiválasztott jártasság <small>({row.level ? `${row.level}. szint` : "még nincs elsajátítva"})</small></h2>
+      <div className="kaosz-inset">
+        <div className="kaosz-skill-title"><SkillArt name={candidate} /><div>
+          <h3>{candidate}</h3><span className="kaosz-tag">{categories[entry.category] ?? "Mentett jártasság"}</span>
+          {entry.description && <p>{entry.description}</p>}
+          <a className="kaosz-source" href="https://www.fantasycentrum.hu/old/CHERUBION/kaosz_szerepjatek.pdf#page=98" target="_blank" rel="noreferrer">Alapkönyvi leírás</a>
+          {skillRequirement(candidate) && <small>Kapcsolódó főérték · {skillRequirement(candidate)[0]}</small>}
+        </div></div>
+        <p>Választott szint <strong>{targetLevel || "—"}</strong></p>
+        <div className="kaosz-ranks" aria-label="Jártasságszint">
+          {ranks.map((level) => <button key={level} type="button" aria-pressed={level === targetLevel}
+            disabled={level !== quote?.level || Boolean(row.training) || Boolean(prerequisite)}
+            onClick={() => setTarget(level)}>{level}</button>)}
+        </div>
+        <div className="kaosz-cost" aria-live="polite"><span>◈ Jp-költség <strong>{quote ? count.format(quote.cost) + " Jp" : "—"}</strong></span>
+          <span>Aktuális Jp-egyenleg <strong>{count.format(balance)} Jp</strong></span></div>
+        {(requirements.length > 0 || alternatives.length > 0 || raceRestriction) && <div className="kaosz-requirements">
+          {requirements.length > 0 && <p>Előfeltételek · {requirements.join(", ")}</p>}
+          {alternatives.length > 0 && <p>Választható előfeltétel · {alternatives.join(" / ")}</p>}
+          {raceRestriction && <p>{raceRestriction}</p>}
+        </div>}
+        {prerequisite && <p role="status">{prerequisite}</p>}
+        {row.training ? <p>Folyamatban · {row.training.level}. szint</p>
+          : <button className="kaosz-add kaosz-active" disabled={!editing || !quote || Boolean(prerequisite) || quote.cost > balance}
+            onClick={() => toggle("training")}>＋ Hozzáadás</button>}
+        {quote && <label className="kaosz-method">Tanulás módja <select value={option} onChange={(event) => { setMethod(event.target.value); setTarget(null); }}>
+          {availableMethods.map((key) => <option key={key} value={key}>{methods[key]}</option>)}
+        </select></label>}
+        {editing && kmMode && <form className="kaosz-form" onSubmit={overrideRank}><label>KM-szint<input key={candidate} name="rank" type="number" min="0" step="1" required defaultValue={row.level} /></label><button type="submit">Szint felülírása</button></form>}
+        {editing && panel === "training" && quote && <form className="kaosz-form" onSubmit={start}>
+          {option === "mentor" && <label>A mentor jártasságszintje<input name="mentor" type="number" min={quote.mentorLevel} max="10" required /></label>}
+          <label><input name="verified" type="checkbox" required /> A Kalandmester ellenőrizte a tanulás feltételeit.</label>
+          <button type="submit">Képzés indítása</button>
+          <button type="button" onClick={approveImmediate}>KM jóváhagyása (TESZT)</button>
         </form>}
-        <label htmlFor="skill-search">Új jártasság keresése</label>
-        <input id="skill-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-        {choices.length > 0 && <ul className="skills-results">
-          {choices.map((name) => <li key={name}><button type="button" onClick={() => chooseTraining(name)}>{name}</button></li>)}
-        </ul>}
-      </>}
+        <p className="kaosz-notice">{row.training ? "A foglalt Jp elszámolása a képzés jóváhagyásakor zárul." :
+          !quote ? "Ehhez a jártassághoz nincs elérhető új szint." :
+          quote.cost > balance ? "A fejlesztéshez nincs elég Jp." : "A jártasság a képzés jóváhagyásakor kerül az elsajátítottak közé."}</p>
+      </div>
+    </article>
+    {error && <p className="kaosz-notice" role="alert">{error}</p>}
+
+    <section className="kaosz-learned">
+      <header><h2>Elsajátított jártasságok</h2><span>Összesen {learned.length} jártasság</span></header>
+      <div className="kaosz-row kaosz-row-head"><span>Jártasság</span><span>Szint</span><span>Befizetett Jp</span><span /></div>
+      {learned.toSorted(compare).map((name) => {
+        const item = rows[name];
+        const refinements = genericSpecializations.has(name)
+          ? specializationRefinementOptions(character, name).filter((key) => !Object.hasOwn(rows, key)) : [];
+        const devotionNotice = devotionPrerequisiteMessage(character.skills, name, item.level, character);
+        const total = item.prices.slice(0, item.level).reduce((sum, price) => sum + (price ?? 0), item.sunk ?? 0);
+        return <details key={name} className="kaosz-item">
+          <summary className="kaosz-row"><span><SkillArt name={name} /><span><strong>{name}</strong>
+            <small>{categories[skillEntry(name).category]}</small></span></span>
+            <span>{item.level}. szint</span><span>{item.estimated ? "≈ " : ""}{count.format(total)} Jp</span><span>⌄</span>
+          </summary>
+          <div className="kaosz-inset">{skillEntry(name).description && <p>{skillEntry(name).description}</p>}
+            {devotionNotice && <p>{devotionNotice}</p>}
+            {editing && refinements.length > 0 && <label>Szakosodás pontosítása <select value="" onChange={(event) => refine(name, event.target.value)}>
+              <option value="">Válassz szakosodást</option>
+              {refinements.map((key) => <option key={key}>{key}</option>)}
+            </select></label>}
+            {editing && <form className="kaosz-note" onSubmit={(event) => {
+              event.preventDefault();
+              const note = new FormData(event.currentTarget).get("note").trim();
+              save(name, { ...item, note });
+            }}>
+              <label>Megjegyzés <input name="note" maxLength={120} defaultValue={item.note} /></label>
+              <button type="submit">Megjegyzés mentése</button>
+            </form>}
+            <button onClick={() => choose(name)}>Jártasság adatlapja</button>
+          </div>
+        </details>;
+      })}
+      {racialWeapon && <p className="kaosz-inset">{racialWeapon.name} · Faji szakosodás · Támadás {racialWeapon.attack} · Védekezés {racialWeapon.defense}</p>}
+      {!learned.length && !racialWeapon && <p className="kaosz-inset">Nincs elsajátított jártasság.</p>}
     </section>
-  );
+    {pending.length > 0 && <section className="kaosz-inset"><h2>Folyamatban lévő képzések</h2>
+      {pending.map((name) => <div className="kaosz-pending" key={name}><strong>{name} · {rows[name].training.level}. szint</strong>
+        <button disabled={!editing} onClick={() => approve(name)}>KM-jóváhagyás</button>
+        <button disabled={!editing} onClick={() => save(name, cancelTraining(rows[name]))}>Visszavonás</button>
+      </div>)}
+    </section>}
+    {creation && children}
+    {onNavigate && <nav className="kaosz-bottom" aria-label="Karakterlap oldalai">
+      {nav.map(([page, icon, label]) => <button key={page} aria-current={page === 2 ? "page" : undefined}
+        onClick={() => page === 5 ? toggle("other") : onNavigate(page)}><span aria-hidden="true">{icon}</span>{label}</button>)}
+    </nav>}
+  </section>;
 }

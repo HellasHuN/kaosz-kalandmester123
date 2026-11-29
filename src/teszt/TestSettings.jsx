@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
+import { ApplicationHeading } from "./ApplicationChrome.jsx";
 
-export default function TestSettings({ mode, onMode, onHome, onExport, onImport }) {
+export default function TestSettings({ mode, onMode, onExport, onImport, onReturnHome }) {
   const fileInput = useRef(null);
   const [message, setMessage] = useState("");
 
@@ -19,14 +20,14 @@ export default function TestSettings({ mode, onMode, onHome, onExport, onImport 
     }
   }
 
-  return <section className="test-panel">
-    <h2>Beállítások</h2>
+  return <section className="test-panel campaign-surface">
+    <ApplicationHeading>Beállítások</ApplicationHeading>
     <p>A tesztadatok ebben a böngészőben maradnak. Más eszközökön külön mentés szükséges.</p>
     <div className="test-actions">
+      {onReturnHome && <button type="button" onClick={onReturnHome}>Vissza a főmenübe</button>}
       {mode && <button type="button" onClick={() => onMode(mode === "km" ? "player" : "km")}>
         Váltás {mode === "km" ? "játékos" : "kalandmester"} módra
       </button>}
-      <button type="button" onClick={onHome}>Vissza a főmenübe</button>
       <button type="button" onClick={onExport}>Karakterek exportálása (JSON)</button>
       <button type="button" onClick={() => fileInput.current.click()}>Karakterek importálása (JSON)</button>
       <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={importFile} />

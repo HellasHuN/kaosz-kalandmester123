@@ -1,4 +1,4 @@
-import { subraces } from "../fajiSzabalyok.js";
+import manifest from "../../docs/faji-kepanyag/manifest.json" with { type: "json" };
 
 const palette = {
   Elf: ["#607c4c", "#294632"], Ember: ["#a67c52", "#5c3c30"],
@@ -27,35 +27,31 @@ const variants = {
   "Városi gnóm": ["#d2ac74", "#745538"],
 };
 
-const raceOrder = Object.keys(palette);
-const variantOrder = ["Erdei elf", "Bérci könnyűléptű", "Hegyi ork", "Üregi (dombi) ork", "Mocsári ork",
-  "Barlangi manó", "Vízimanó", "Tündérke", "Tündérmanó", "Átlagos gnóm", "Fekete gnóm", "Városi gnóm", "Tecath", "Scyss"];
-
-export function ancestryTheme(race, subrace) {
-  const variant = Object.hasOwn(subraces, race) && subraces[race].includes(subrace) ? subrace : null;
-  const [accent, shade] = variants[variant] ?? (Object.hasOwn(palette, race) ? palette[race] : palette.Ember);
-  const raceIndex = raceOrder.indexOf(race);
-  const prefix = variant ? `variant-${variantOrder.indexOf(variant) + 1}` : `race-${raceIndex < 0 ? 2 : raceIndex + 1}`;
-  const directory = new URL(`${import.meta.env.BASE_URL}ancestry/`, document.baseURI).href;
-  return { "--sheet-accent": accent, "--sheet-shade": shade,
-    "--ancestry-portrait": `url("${directory}${prefix}.webp")`,
-    "--ancestry-background": `url("${directory}${prefix}-landscape.webp")` };
+const byRace = new Map(manifest.races.filter(row => !row.subrace).map(row => [row.race, row]));
+const byVariant = new Map(manifest.races.filter(row => row.subrace).map(row => [`${row.race}:${row.subrace}`, row]));
+const fallback = byRace.get("Ember");
+function ancestryAssets(race, subrace) {
+  return byVariant.get(`${race}:${subrace}`) ?? byRace.get(race) ?? fallback;
 }
 
-const pagePortraits = {
-  "Ember::Férfi": "human-male.webp",
-  "Ember::Nő": "human-female.webp",
-  "Elf:Erdei elf:Nő": "forest-elf-female.webp",
-  "Gilf::Nő": "gilf-female.webp",
-};
+export function ancestryTheme(race, subrace) {
+  const row = ancestryAssets(race, subrace);
+  const [accent, shade] = variants[row.subrace] ?? (Object.hasOwn(palette, race) ? palette[race] : palette.Ember);
+  const directory = `${import.meta.env.BASE_URL}ancestry/`;
+  return { "--sheet-accent": accent, "--sheet-shade": shade,
+    "--ancestry-portrait": `url("${directory}${row.legacyPortrait}")`,
+    "--ancestry-background": `url("${directory}${row.background}")` };
+}
+
+export function portraitFile(race, subrace, gender) {
+  const row = ancestryAssets(race, subrace);
+  return (gender === "Nő" ? row.female : row.male) ?? row.neutral ?? row.female ?? row.male;
+}
+
+export function portraitUrl(race, subrace, gender) {
+  return `${import.meta.env.BASE_URL}ancestry/portraits/${portraitFile(race, subrace, gender)}`;
+}
 
 export function pageAncestryTheme(race, subrace, gender) {
-  const theme = ancestryTheme(race, subrace);
-  const key = `${race}:${subrace || ""}:${gender || ""}`;
-  const variant = pagePortraits[key] ?? (race === "Gilf" ? pagePortraits["Gilf::Nő"] : undefined);
-  if (variant) {
-    const directory = new URL(`${import.meta.env.BASE_URL}ancestry/page-one/`, document.baseURI).href;
-    theme["--ancestry-portrait"] = `url("${directory}${variant}")`;
-  }
-  return theme;
+  return { ...ancestryTheme(race, subrace), "--ancestry-portrait": `url("${portraitUrl(race, subrace, gender)}")` };
 }

@@ -2,7 +2,9 @@
   --book-gold: #dfad6a;
   --book-paper: #f4deb0;
   color: #ffedcf;
-  border: 3px double #b48754;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   border-radius: 1rem;
   background: radial-gradient(ellipse at 90% 0%, #742e1e 0, transparent 34%),
     repeating-linear-gradient(130deg, #ffffff04 0 1px, transparent 1px 7px), #1c1114;
@@ -426,7 +428,9 @@
   width: min(100%, 64rem);
   margin: .65rem auto;
   padding: clamp(.45rem, 2vw, 1rem);
-  border: 3px double #b48754;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .general-grimoire .grimoire-resources,
@@ -435,9 +439,8 @@
   gap: .45rem;
   margin-block: .65rem;
   padding: .65rem;
-  border: 1px solid #8b5f40;
-  border-radius: .5rem;
-  background: #2c1919;
+  border: 0;
+  background: transparent;
 }
 
 .general-grimoire .grimoire-resources h3,
@@ -456,8 +459,7 @@
   gap: .25rem;
   min-width: 0;
   padding: .4rem;
-  border: 1px solid #866144;
-  border-radius: .3rem;
+  border: 0;
   color: #f3dbb4;
   overflow-wrap: anywhere;
 }
@@ -523,3 +525,11 @@
   background: linear-gradient(90deg, #081928f5 10%, #10345399 70%, #0a29433b),
     var(--codex-header-image) center 48% / cover no-repeat;
 }
+
+.magic-history-navigation { display:flex; justify-content:center; margin:1.5rem 0 .75rem; }
+.magic-history-navigation button { padding:.75rem 1.5rem; border:1px solid currentColor; border-radius:12px; font:inherit; cursor:pointer; }
+.magic-history-panel { max-width:100%; padding:1rem; border:1px solid currentColor; border-radius:12px; }
+.magic-history-panel label { display:grid; gap:.4rem; margin:.75rem 0; }
+.magic-history-panel input { max-width:100%; min-width:0; }
+.magic-history-panel ol { padding-left:1.5rem; }
+.magic-history-panel li { margin-bottom:1rem; overflow-wrap:anywhere; }

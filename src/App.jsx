@@ -1,8 +1,17 @@
-import { ancestryTheme } from "./teszt/ancestryTheme.js";
-import GeneralPage from "./page1/GeneralPage.jsx";
+import { catalog as equipmentCatalog, labels as equipmentLabels, readEquipment, validEquipmentStat, variableStats } from "./felszerelesSzerkesztes.js";
+import { approveCharacterOverrides } from "./characterOverrides.js";
+import { pageAncestryTheme } from "./teszt/ancestryTheme.js";
+import GeneralPage, { CharacterWorkspace } from "./page1/GeneralPage.jsx";
+import "./CharacterInterfaces.css";
+import { useApplicationNavigation } from "./teszt/useApplicationNavigation.js";
+import { ApplicationDialog, GlobalNavigation } from "./teszt/ApplicationChrome.jsx";
 import { profileError, readProfile } from "./characterProfile.js";
 import { availableMagicEp, magicLimits, readMagic, unresolvedSacredReservations } from "./magiaSzabalyok.js";
-import MainMenu from "./teszt/MainMenu.jsx";
+import { CharacterOpening, MainMenu } from "./KaoszNyito.jsx";
+import { openingError } from "./karakterNyitas.js";
+import Felszereles from "./Felszereles.jsx";
+import Jartassagok from "./Jartassagok.jsx";
+import MagicWorkshop from "./magic/MagicWorkshop.jsx";
 import "./teszt/mobileHome.css";
 import { markConversationRead, readAdventure, sampleCharacter, unreadMessages, writeAdventure } from "./teszt/localAdventure.js";
 import "./teszt/testMode.css";
@@ -28,37 +37,17 @@ import { changeCurrentHealth, maxHealth } from "./eletero.js";
 import { roundPercentageResult } from "./kerekites.js";
 import { TEHETSEG, preserveUnchangedSkillCosts, talentCost, talentEligibleSkills } from "./jpSzamitas.js";
 import { lazy, Suspense, useState, useEffect, useRef } from "react";
-import AlkotasiFelszereles from "./AlkotasiFelszereles.jsx";
 import "./App.css";
 import { elonyok, hatranyok } from "./elonyokHatranyok.js";
 import {
-  ageOptions, ageStage, allocateStartingStats, attributeAdjustmentLimit, LEGACY_PERCEPTION, characterAdjustments, characterStats,
+  ageOptions, ageStage, allocateStartingStats, races, attributes, attributeAdjustmentLimit, LEGACY_PERCEPTION, characterAdjustments, characterStats, effectiveAttribute,
   clampAttributeAdjustment,
   perceptionLimits, statLimits, statPoints, STAT_POINTS,
 } from "./karakterFoeertekek.js";
 const Karakterlap = lazy(() => import("./Karakterlap.jsx"));
-const Magia = lazy(() => import("./Magia.jsx"));
 const TestMode = lazy(() => import("./teszt/TestMode.jsx"));
 const TestSettings = lazy(() => import("./teszt/TestSettings.jsx"));
 
-const races = {
-  Elf: [[20, 70], [50, 90], [55, 90], [30, 85]],
-  Ember: [[30, 80], [30, 80], [25, 80], [35, 90]],
-  Gennymanó: [[15, 45], [60, 100], [20, 85], [20, 70]],
-  Gilf: [[35, 85], [35, 85], [35, 85], [30, 100]],
-  Gnóm: [[30, 60], [45, 85], [60, 90], [20, 70]],
-  Gyíklény: [[30, 70], [35, 85], [20, 75], [20, 70]],
-  Manó: [[15, 50], [30, 70], [20, 65], [15, 65]],
-  Ogár: [[55, 95], [25, 70], [15, 60], [10, 60]],
-  Ork: [[30, 90], [25, 75], [25, 70], [20, 70]],
-  Törpe: [[45, 85], [25, 70], [25, 75], [20, 70]],
-  Tündérke: [[10, 30], [40, 100], [25, 80], [25, 80]],
-  "Félvér elf": [[35, 75], [45, 85], [35, 80], [25, 80]],
-  "Félvér gilf": [[35, 80], [30, 75], [30, 80], [25, 85]],
-  "Félvér ogár": [[50, 90], [30, 75], [20, 70], [20, 75]],
-  Szürkemanó: [[15, 100], [15, 100], [15, 100], [10, 100]],
-  "Félvér ork": [[45, 85], [30, 80], [25, 80], [15, 75]],
-};
 const ageLimits = {
   Elf: [33, 300, 350, 550],
   Ember: [13, 70, 90, 110],
@@ -150,19 +139,6 @@ function creationFields(character) {
   };
 }
 
-function CreationSection({ Editor, character, onSave }) {
-  const editor = useRef(null);
-  const [editing, setEditing] = useState(false);
-  return <>
-    <div className="skills-actions">
-      {!editing ? <button type="button" onClick={() => { editor.current.start(); setEditing(true); }}>Szerkesztés</button> : <>
-        <button type="button" onClick={() => { if (editor.current.save()) setEditing(false); }}>Alkalmazás a készülő karakterre</button>
-        <button type="button" onClick={() => { editor.current.cancel(); setEditing(false); }}>Mégse</button>
-      </>}
-    </div>
-    <Editor ref={editor} character={character} onSave={(_, value) => onSave(value)} />
-  </>;
-}
 
 function App() {
   const [race, setRace] = useState("");
@@ -175,11 +151,15 @@ function App() {
   const [resourceDraft, setResourceDraft] = useState({});
   const [page, setPage] = useState("fomenu");
   const [sheetPageOnOpen, setSheetPageOnOpen] = useState(1);
+  const [settingsFromPlayingSheet, setSettingsFromPlayingSheet] = useState(false);
+  const openingPlayingSettings = useRef(false);
   const [sheetEditingOnOpen, setSheetEditingOnOpen] = useState(false);
+  const [selectedCodex, setSelectedCodex] = useState("Összesített kódex");
   const [adventureTabOnOpen, setAdventureTabOnOpen] = useState("overview");
   const [testMode, setTestMode] = useState(null);
   const [adventureCharacterId, setAdventureCharacterId] = useState(null);
   const [activationFeedback, setActivationFeedback] = useState(null);
+  const [saveFeedback, setSaveFeedback] = useState("");
   const [adventure, setAdventure] = useState(() => readAdventure({
     getItem: (key) => window.localStorage.getItem(key),
   }));
@@ -188,6 +168,8 @@ function App() {
   const [religion, setReligion] = useState("");
   const [gender, setGender] = useState("");
   const [notes, setNotes] = useState("");
+  const [componentDraft, setComponentDraft] = useState([]);
+  const [jpDraft, setJpDraft] = useState(null);
   const [age, setAge] = useState("");
   const [parent1, setParent1] = useState("");
 const [parent2, setParent2] = useState("");
@@ -200,6 +182,7 @@ const [ancestry, setAncestry] = useState({
 const [advantages, setAdvantages] = useState([]);
 const [disadvantages, setDisadvantages] = useState([]);
 const [approvedTraits, setApprovedTraits] = useState(false);
+const [traitApprovalSource, setTraitApprovalSource] = useState(null);
 const [traitValues, setTraitValues] = useState({});
 const [talentSkills, setTalentSkills] = useState([]);
   // Az aktív érték eltérése az alap főértéktől.
@@ -216,14 +199,14 @@ const [talentSkills, setTalentSkills] = useState([]);
     return;
   }
 
-  if (advantages.length + disadvantages.length >= 4 && !approvedTraits) {
+  if (!kmSheet && advantages.length + disadvantages.length >= 4 && !approvedTraits) {
     alert("Legfeljebb 4 előny és hátrány választható!");
     return;
   }
 
   const selected = [...advantages, ...disadvantages];
   const existingConflicts = ["Kimagasló sebgyógyulás", "Vérzékenység", "Kimagasló mágikus ellenállás", "Rossz mágikus ellenállás"];
-  if ((creationEditable || existingConflicts.includes(trait.nev)) && traitConflict(trait.nev, selected)) {
+  if (!kmSheet && (creationEditable || existingConflicts.includes(trait.nev)) && traitConflict(trait.nev, selected)) {
     alert("Ez a tulajdonság nem választható a már kiválasztott mellé!");
     return;
   }
@@ -248,7 +231,8 @@ const [creationSkills, setCreationSkills] = useState({});
 const [creationClarifications, setCreationClarifications] = useState({});
 const [creationExtras, setCreationExtras] = useState({});
 const selectedCharacter = savedCharacters.find((character) => character.id === selectedCharacterId);
-const creationEditable = page === "alkotas" && (selectedCharacterId === null || selectedCharacter?.playStatus === "draft");
+const kmSheet = page === "karakterlap" && testMode === "km";
+const creationEditable = (page === "alkotas" || page === "alapadatok");
 const [deletingCharacter, setDeletingCharacter] = useState(null);
 const [deleteStep, setDeleteStep] = useState(0);
 const [farewellMessage, setFarewellMessage] = useState("");
@@ -395,7 +379,7 @@ const calculatedAgeLimits =
     if (creationOriginal?.skillTraining?.[name]) return "Ehhez a jártassághoz már folyamatban lévő fejlesztés tartozik.";
     const { error } = quoteCreationSkill(creationCharacter, creationBudget, name, level, creationOriginal, devotionApproved);
     if (error) return error;
-    if (name === devotionSkill) setDevotionApproval({ level, religion });
+    if (name === devotionSkill) setDevotionApproval({ level, religion, source: "test" });
     setCreationSkills((previous) => {
       const next = { ...previous };
       if (level > (creationGrants[name] ?? 0)) next[name] = level;
@@ -405,7 +389,23 @@ const calculatedAgeLimits =
     return "";
   }
 
+  function allocateForAge(percent, ageClass) {
+    const nextLimits = statLimits(races[race], ageClass === "senius" ? percent : 100, perception.range);
+    setStats(allocateStartingStats(nextLimits, statPoints(percent) - abilityCost, perception.suggested));
+  }
+
+  function changeAge(value) {
+    setAge(value);
+    if (!creationEditable || selectedCharacter || !value) return;
+    const nextStage = ageStage(value, calculatedAgeLimits);
+    const fixedPercent = nextStage === "adultus" ? 100
+      : Number(value) === calculatedAgeLimits?.[1] ? 80
+        : Number(value) === calculatedAgeLimits?.[2] ? 50 : null;
+    if (fixedPercent != null && fixedPercent !== statPercent) allocateForAge(fixedPercent, nextStage);
+  }
+
   function chooseAgeAllocation(key, value) {
+    if (creationEditable && !selectedCharacter && key === "stats" && value !== "") allocateForAge(Number(value), stage);
     setAgeAllocation((previous) => ({
       ...(previous.stage === stage ? previous : { stage }),
       [key]: value === "" ? undefined : Number(value),
@@ -414,27 +414,27 @@ const calculatedAgeLimits =
 
 function changeRace(value) {
   setRace(value);
-  if (creationEditable) {
+  if (creationEditable || kmSheet) {
     setSubrace("");
     setSelectedRacialAbilities([]);
     setRacialSpecializations({});
     setInheritedTraits({});
   }
-  if (creationEditable && !creationGenderOptions(value).includes(gender)) setGender("");
+  if ((creationEditable || kmSheet) && !creationGenderOptions(value).includes(gender)) setGender("");
     setAncestry({
     race: value,
     parents: [],
   });
-  setAge("");
+  if (!kmSheet) setAge("");
   setAgeAllocation({});
   setParent1("");
   setParent2("");
 
-  if (value) {
+  if (value && !kmSheet) {
     setStats(allocateStartingStats(statLimits(races[value], 100, perceptionLimits[value].range), statPoints(), perceptionLimits[value].suggested));
   }
 
-  setAdjustments(characterAdjustments());
+  if (!kmSheet) setAdjustments(characterAdjustments());
   const fixedParent = fixedParentRace[value];
   if (fixedParent) {
   setParent1(fixedParent);
@@ -455,8 +455,8 @@ function changeRace(value) {
     const next = [...stats];
     const newValue = next[index] + amount;
 
-    if ((amount < 0 && newValue < limits[index][0]) ||
-        (amount > 0 && newValue > limits[index][1])) {
+    if (!Number.isSafeInteger(newValue) || (!kmSheet && ((amount < 0 && newValue < limits[index][0]) ||
+        (amount > 0 && newValue > limits[index][1])))) {
       return;
     }
 
@@ -467,7 +467,7 @@ function changeRace(value) {
     const nextAdjustments = [...adjustments];
     nextAdjustments[index] = creationEditable
       ? clampAttributeAdjustment(newValue, adjustments[index])
-      : 0;
+      : kmSheet ? adjustments[index] : 0;
     setAdjustments(nextAdjustments);
   }
 
@@ -476,7 +476,7 @@ function changeRace(value) {
     const next = [...adjustments];
     const newValue = next[index] + amount;
 
-    if (Math.abs(newValue) > limit) return;
+    if (!Number.isSafeInteger(newValue) || (!kmSheet && Math.abs(newValue) > limit)) return;
 
     next[index] = newValue;
     setAdjustments(next);
@@ -529,8 +529,8 @@ function saveCharacter({ notify = true } = {}) {
   const profileMessage = profileError(profile, savedFields.profile);
   const profileChanges = Object.entries(profile).filter(([key, value]) => value !== savedFields.profile[key]);
   if (profileMessage) { alert(profileMessage); return false; }
-  const updatedCharacter = { ...existingCharacter, stats, adjustments };
-  if (healthDraft != null && healthDraft > maxHealth(updatedCharacter)) {
+  const updatedCharacter = { ...existingCharacter, stats, adjustments, componentOverrides: componentDraft };
+  if (!kmSheet && healthDraft != null && healthDraft > maxHealth(updatedCharacter)) {
     alert("Az életerő nem haladhatja meg a módosított maximumot.");
     return false;
   }
@@ -541,8 +541,8 @@ function saveCharacter({ notify = true } = {}) {
     const available = availableMagicEp(updatedCharacter, nextMagic);
     const previousAvailable = availableMagicEp(existingCharacter, originalMagic);
     if (Object.entries(resourceDraft).some(([key, value]) =>
-      value != null && (!Number.isFinite(value) || value < 0 || value > maximum[key])) ||
-      (resourceDraft.activeEp != null && resourceDraft.activeEp < (originalMagic.activeEp ?? 0) &&
+      value != null && (!Number.isFinite(value) || value < 0 || (!kmSheet && value > maximum[key]))) ||
+      (!kmSheet && resourceDraft.activeEp != null && resourceDraft.activeEp < (originalMagic.activeEp ?? 0) &&
         (unresolvedSacredReservations(nextMagic).length || (available != null && available < Math.min(0, previousAvailable ?? 0))))) {
       alert("A módosított esszenciaérték vagy a szakrális foglalás kívül esik a megengedett kereten.");
       return false;
@@ -559,7 +559,7 @@ function saveCharacter({ notify = true } = {}) {
     return false;
   }
 
-  const character = {
+  let character = {
     ...existingCharacter,
     ...(creationEditable && creationOriginal),
     ...(creationEditable && creationExtras),
@@ -575,11 +575,14 @@ function saveCharacter({ notify = true } = {}) {
     name: name.trim(),
     age,
     race,
-    jp: creationEditable ? creationBudget - creationCosts.total : existingCharacter.jp,
+    jp: creationEditable ? creationBudget - creationCosts.total : jpDraft ?? existingCharacter.jp,
+    ...(kmSheet && { componentOverrides: componentDraft }),
+    ...(kmSheet && { subrace, racialAbilities: selectedRacialAbilities, racialSpecializations }),
     ...(creationEditable && {
-      playStatus: "draft",
+      playStatus: existingCharacter?.playStatus ?? "draft",
       ...(!existingCharacter && { statAllocationVersion: 1 }),
       skills: effectiveCreationSkills,
+      ...(devotionApproval && { devotionApproval }),
       skillEffectBaseline: creationCharacter.skillEffectBaseline,
       ...(subrace || existingCharacter?.subrace ? { subrace: subrace || undefined } : {}),
       ...(selectedRacialAbilities.length || existingCharacter?.racialAbilities ? { racialAbilities: selectedRacialAbilities } : {}),
@@ -606,12 +609,50 @@ function saveCharacter({ notify = true } = {}) {
     traitValues,
     talentSkills: selectedTalents,
     approvedTraits,
+    ...(traitApprovalSource && { traitApprovalSource }),
     parent1,
 parent2,
 ancestry: JSON.parse(JSON.stringify(ancestry)),
     stats: [...stats],
     adjustments: [...adjustments],
   };
+
+  if (kmSheet) {
+    const changes = [];
+    const record = (field, before, after, deviates) => {
+      if (deviates && before !== after) changes.push({ field, before: before ?? null, after: after ?? null });
+    };
+    const oldStats = characterStats(existingCharacter);
+    const oldAdjustments = characterAdjustments(existingCharacter);
+    const budgetExceeded = remaining !== 0;
+    record("Életkor", Number(existingCharacter.age) || null, Number(age),
+      !stage || Number(age) > (calculatedAgeLimits?.[3] ?? 0));
+    stats.forEach((value, index) => {
+      const [min, max] = limits[index];
+      record(attributes[index][0], oldStats[index], value, budgetExceeded || value < min || value > max);
+      record(`${attributes[index][0]} módosító`, oldAdjustments[index], adjustments[index],
+        Math.abs(adjustments[index]) > attributeAdjustmentLimit(value));
+      for (const direction of [1, -1]) {
+        if ((existingCharacter.componentOverrides?.[index]?.[direction] ?? null) !== (componentDraft[index]?.[direction] ?? null)) {
+          changes.push({ field: attributes[index][direction === 1 ? 1 : 2],
+            before: effectiveAttribute({ ...existingCharacter, stats: oldStats }, index, direction),
+            after: effectiveAttribute(updatedCharacter, index, direction) });
+        }
+      }
+    });
+    const maximum = magicLimits(updatedCharacter);
+    record("Aktuális életerő", existingCharacter.currentFp ?? null, character.currentFp ?? null,
+      character.currentFp > maxHealth(updatedCharacter));
+    record("Elkölthető Jp", existingCharacter.jp ?? null, character.jp ?? null, jpDraft != null);
+    for (const [key, label] of [["activeEp", "Aktív Ep"], ["shield", "Esszenciapajzs"]]) {
+      const reserved = key === "activeEp" && nextMagic.activeEp < (originalMagic.activeEp ?? 0) &&
+        (unresolvedSacredReservations(nextMagic).length > 0 ||
+          availableMagicEp(updatedCharacter, nextMagic) < Math.min(0, availableMagicEp(existingCharacter, originalMagic) ?? 0));
+      record(label, originalMagic[key], nextMagic[key], nextMagic[key] > maximum[key] || reserved);
+    }
+    character = approveCharacterOverrides(character, changes);
+    if (!character) return false;
+  }
 
   setSavedCharacters((previous) => existingCharacter
     ? previous.map((saved) => saved.id === character.id ? character : saved)
@@ -628,13 +669,19 @@ ancestry: JSON.parse(JSON.stringify(ancestry)),
   setInheritedTraits(character.inheritedTraits ?? {});
   setCreationExtras({});
   setHealthDraft(null);
+  setJpDraft(null);
   setResourceDraft({});
 
-  if (notify) alert(saveBlocked ? "A karakter az aktuális munkamenetben frissült." : "A karakter sikeresen elmentve!");
+  if (notify) {
+    const message = saveBlocked ? "A karakter az aktuális munkamenetben frissült." : "A karakter sikeresen elmentve!";
+    setSaveFeedback(message);
+    alert(message);
+  }
   return true;
 }
   function loadCharacter(character, forCreation = false) {
-    setDevotionApproval(null);
+    setSaveFeedback("");
+    setDevotionApproval(character?.devotionApproval ?? null);
     setCreationTab("details");
     setCreationSkills(forCreation ? purchasedCreationSkills(character) : {});
     setCreationClarifications({});
@@ -658,12 +705,15 @@ ancestry: JSON.parse(JSON.stringify(ancestry)),
     setTraitValues(fields.traitValues);
     setTalentSkills(fields.talentSkills);
     setApprovedTraits(fields.approvedTraits);
+    setTraitApprovalSource(character?.traitApprovalSource ?? null);
     setAdjustments(fields.adjustments);
     setReligion(fields.religion);
     setGender(fields.gender);
     setNotes(fields.notes);
     setProfile(fields.profile);
     setHealthDraft(null);
+    setJpDraft(null);
+    setComponentDraft(character?.componentOverrides ?? []);
     setResourceDraft({});
   }
 
@@ -672,66 +722,146 @@ ancestry: JSON.parse(JSON.stringify(ancestry)),
     parent1, parent2, ancestry, inheritedTraits, stats, ageAllocation,
     advantages, disadvantages, traitValues, talentSkills, approvedTraits, adjustments,
     religion, gender, notes, profile,
-  }) !== JSON.stringify(creationFields(selectedCharacter)) || healthDraft != null || Object.keys(resourceDraft).length > 0;
+  }) !== JSON.stringify(creationFields(selectedCharacter)) || JSON.stringify(componentDraft) !== JSON.stringify(selectedCharacter?.componentOverrides ?? []) || jpDraft != null || healthDraft != null || Object.keys(resourceDraft).length > 0;
 
   function confirmLeaving() {
-    const hasChanges = (page === "alkotas" && (characterFieldsChanged ||
+    const hasChanges = ((page === "alkotas" || page === "alapadatok") && (characterFieldsChanged ||
       Object.keys(creationExtras).length > 0 || Object.keys(creationClarifications).length > 0 ||
       JSON.stringify(creationSkills) !== JSON.stringify(purchasedCreationSkills(creationOriginal))))
       || document.querySelector('[data-unsaved="true"]');
-    return !hasChanges || window.confirm("Nem mentett módosítások vannak. Biztosan továbblépsz mentés nélkül?");
+    if (hasChanges && !window.confirm("Nem mentett módosítások vannak. Biztosan továbblépsz mentés nélkül?")) return false;
+    return openingPlayingSettings.current || page !== "karakterlap" || selectedCharacter?.playStatus !== "playing"
+      || window.confirm("Elhagyod a játékban lévő karakterlapot? Ez megszakíthatja az aktív játéknézetet.");
   }
 
-  function navigate(nextPage, character) {
-    if (!confirmLeaving()) return;
-    if (nextPage === "alkotas" && character && character.playStatus !== "draft") return;
-    if (nextPage === "karakterlap" && character?.playStatus !== "playing") return;
-    if (character !== undefined) loadCharacter(character, nextPage === "alkotas");
-    setSheetPageOnOpen(1);
-    setSheetEditingOnOpen(false);
-    setAdventureTabOnOpen("overview");
-    setPage(nextPage);
+  function confirmTabSwitch() {
+    return !document.querySelector('[data-unsaved="true"]') ||
+      window.confirm("Nem mentett módosítások vannak. Biztosan továbblépsz mentés nélkül?");
+  }
+
+  const editorFields = { name, age, race, subrace, selectedRacialAbilities, racialSpecializations, parent1, parent2, ancestry, inheritedTraits, stats, ageAllocation, advantages, disadvantages, traitValues, talentSkills, approvedTraits, traitApprovalSource, adjustments, religion, gender, notes, profile, healthDraft, componentDraft, jpDraft, resourceDraft, creationSkills, creationClarifications, creationExtras, devotionApproval };
+  function restoreEditor(fields) {
+    if (!fields) return;
+    if (Object.hasOwn(fields, "name")) setName(fields.name);
+    if (Object.hasOwn(fields, "age")) setAge(fields.age);
+    if (Object.hasOwn(fields, "race")) setRace(fields.race);
+    if (Object.hasOwn(fields, "subrace")) setSubrace(fields.subrace);
+    if (Object.hasOwn(fields, "selectedRacialAbilities")) setSelectedRacialAbilities(fields.selectedRacialAbilities);
+    if (Object.hasOwn(fields, "racialSpecializations")) setRacialSpecializations(fields.racialSpecializations);
+    if (Object.hasOwn(fields, "parent1")) setParent1(fields.parent1);
+    if (Object.hasOwn(fields, "parent2")) setParent2(fields.parent2);
+    if (Object.hasOwn(fields, "ancestry")) setAncestry(fields.ancestry);
+    if (Object.hasOwn(fields, "inheritedTraits")) setInheritedTraits(fields.inheritedTraits);
+    if (Object.hasOwn(fields, "stats")) setStats(fields.stats);
+    if (Object.hasOwn(fields, "ageAllocation")) setAgeAllocation(fields.ageAllocation);
+    if (Object.hasOwn(fields, "advantages")) setAdvantages(fields.advantages);
+    if (Object.hasOwn(fields, "disadvantages")) setDisadvantages(fields.disadvantages);
+    if (Object.hasOwn(fields, "traitValues")) setTraitValues(fields.traitValues);
+    if (Object.hasOwn(fields, "talentSkills")) setTalentSkills(fields.talentSkills);
+    if (Object.hasOwn(fields, "approvedTraits")) setApprovedTraits(fields.approvedTraits);
+    if (Object.hasOwn(fields, "traitApprovalSource")) setTraitApprovalSource(fields.traitApprovalSource);
+    if (Object.hasOwn(fields, "adjustments")) setAdjustments(fields.adjustments);
+    if (Object.hasOwn(fields, "religion")) setReligion(fields.religion);
+    if (Object.hasOwn(fields, "gender")) setGender(fields.gender);
+    if (Object.hasOwn(fields, "notes")) setNotes(fields.notes);
+    if (Object.hasOwn(fields, "profile")) setProfile(fields.profile);
+    if (Object.hasOwn(fields, "healthDraft")) setHealthDraft(fields.healthDraft);
+    if (Object.hasOwn(fields, "componentDraft")) setComponentDraft(fields.componentDraft);
+    if (Object.hasOwn(fields, "jpDraft")) setJpDraft(fields.jpDraft);
+    if (Object.hasOwn(fields, "resourceDraft")) setResourceDraft(fields.resourceDraft);
+    if (Object.hasOwn(fields, "creationSkills")) setCreationSkills(fields.creationSkills);
+    if (Object.hasOwn(fields, "creationClarifications")) setCreationClarifications(fields.creationClarifications);
+    if (Object.hasOwn(fields, "creationExtras")) setCreationExtras(fields.creationExtras);
+    if (Object.hasOwn(fields, "devotionApproval")) setDevotionApproval(fields.devotionApproval);
+  }
+
+  function restoreRoute(route) {
+    const character = savedCharacters.find(item => item.id === route.characterId)
+      ?? (route.characterId === sampleCharacter.id ? sampleCharacter : null);
+    if (route.page === "karakterlap" && !character) {
+      setPage("karakterek");
+      loadCharacter(null);
+    } else {
+      loadCharacter(character, route.page === "alkotas" || route.page === "alapadatok");
+      restoreEditor(route.editorFields);
+      setPage(route.page);
+    }
+    setTestMode(route.testMode);
+    setAdventureCharacterId(route.adventureCharacterId);
+    setAdventureTabOnOpen(route.adventureTab ?? "overview");
+    setSheetPageOnOpen(route.sheetPage ?? 1);
+    setSheetEditingOnOpen(Boolean(route.editing));
+    setSelectedCodex(route.codex ?? "Összesített kódex");
+    setSettingsFromPlayingSheet(route.page === "test-settings" && route.fromPlayingSheet === true);
+    setCreationTab(route.creationTab ?? "details");
     window.scrollTo(0, 0);
-    return true;
+  }
+
+  const navigation = useApplicationNavigation({
+    snapshot: { page, characterId: selectedCharacterId, testMode, adventureCharacterId,
+      adventureTab: adventureTabOnOpen, sheetPage: sheetPageOnOpen, creationTab, editing: sheetEditingOnOpen, codex: selectedCodex,
+      editorFields: creationEditable || (page === "karakterlap" && sheetEditingOnOpen) ? editorFields : undefined,
+      fromPlayingSheet: settingsFromPlayingSheet },
+    restore: restoreRoute,
+    confirmLeaving,
+  });
+
+  function navigate(nextPage, character, options = {}) {
+    if (nextPage === "karakterlap" && character?.playStatus !== "playing") return;
+    const destination = { page: nextPage, characterId: character?.id ?? null, testMode, adventureCharacterId, ...options };
+    if (nextPage === page && destination.characterId === selectedCharacterId) {
+      if (nextPage === "test-adventure" && destination.testMode !== testMode) return navigation.push(destination);
+      return;
+    }
+    return navigation.push(destination);
   }
 
   function returnHome() {
-    if (navigate("fomenu", null)) {
-      setTestMode(null);
-      setAdventureCharacterId(null);
+    navigation.home();
+  }
+
+  function openPlayingCharacterSettings() {
+    openingPlayingSettings.current = true;
+    try {
+      navigate("test-settings", null, { fromPlayingSheet: true });
+    } finally {
+      openingPlayingSettings.current = false;
     }
   }
 
   function selectTestMode(mode) {
-    if (navigate("test-adventure", null)) setTestMode(mode);
+    if (page === "test-adventure") {
+      setAdventureTabOnOpen("overview");
+      setTestMode(mode);
+    } else navigate("test-adventure", null, { testMode: mode });
   }
 
   function openPlayerCharacter(character, initialPage = 1) {
-    if (navigate("karakterlap", character)) {
-      setSheetPageOnOpen(initialPage);
-      setTestMode("player");
-      setAdventureCharacterId(character.id);
-    }
+    navigate("karakterlap", character, { sheetPage: initialPage, testMode: "player", adventureCharacterId: character.id });
   }
 
   function openMenuCharacter(character, edit = false) {
-    if (character.playStatus === "draft") navigate("alkotas", character);
-    else if (character.playStatus === "playing") {
-      if (navigate("karakterlap", character)) setSheetEditingOnOpen(edit);
-    } else navigate("karakterek", null);
+    if (edit) return navigate("alkotas", character);
+    if (character.playStatus === "playing") return openPlayerCharacter(character);
+    const updated = !saveBlocked && persistCharacterStatus(() => window.localStorage, savedCharacters,
+      previousSave.current, character.id, "playing");
+    if (!updated) {
+      window.alert("A karakter aktiválása sikertelen.");
+      return;
+    }
+    previousSave.current = JSON.stringify(updated);
+    setSavedCharacters(updated);
+    openPlayerCharacter(updated.find(item => item.id === character.id));
   }
 
   function openMenuChat(character) {
-    if (!navigate("test-adventure", null)) return;
-    setTestMode("player");
-    setAdventureCharacterId(character.id);
-    setAdventureTabOnOpen("messages");
+    if (!navigate("test-adventure", null, { testMode: "player", adventureCharacterId: character.id, adventureTab: "messages" })) return;
     const next = markConversationRead(adventure, character.id, "player");
     if (next !== adventure) updateAdventure(next);
   }
 
   function openAdventureFor(character) {
-    if (navigate("test-adventure", null)) setAdventureCharacterId(character.id);
+    navigate("test-adventure", null, { adventureCharacterId: character.id });
   }
 
   function updateAdventure(next) {
@@ -805,16 +935,42 @@ ancestry: JSON.parse(JSON.stringify(ancestry)),
     ));
   }
 
-  function saveEquipment(character, equipment) {
-    setSavedCharacters((previous) => previous.map((saved) =>
-      saved === character ? { ...saved, equipment } : saved
-    ));
+  function saveEquipment(character, equipment, { kmMode = false } = {}) {
+    const savedItems = readEquipment(character.equipment).items;
+    const changes = kmMode ? equipment.items.flatMap(item => {
+      const definition = equipmentCatalog.get(item.catalogId);
+      const previous = savedItems.find(entry => entry.id === item.id);
+      return variableStats(definition).flatMap(([key, range]) => {
+        const before = previous?.values?.[key] ?? null;
+        const after = item.values[key];
+        return Number(before) !== Number(after) && !validEquipmentStat(key, after, ...range)
+          ? [{ field: `${definition.name} · ${equipmentLabels[key]}`, before, after }] : [];
+      });
+    }) : [];
+    const approved = approveCharacterOverrides(character, changes);
+    if (!approved) return false;
+    setSavedCharacters(previous => previous.map(saved => saved === character ? { ...approved, equipment } : saved));
+    return true;
   }
 
-  function saveMagic(character, magic) {
-    setSavedCharacters((previous) => previous.map((saved) =>
-      saved === character ? { ...saved, magic } : saved
-    ));
+  function saveMagicResources(character, resources) {
+    const magic = readMagic(character);
+    const next = { ...magic, ...resources };
+    const limits = magicLimits(character);
+    if (Object.values(resources).some(value => value != null && (!Number.isFinite(value) || value < 0)))
+      return "Csak érvényes, nemnegatív erőforrás rögzíthető.";
+    const restrictedEp = resources.activeEp != null && resources.activeEp < (magic.activeEp ?? 0) &&
+      (unresolvedSacredReservations(magic).length > 0 ||
+        (availableMagicEp(character, next) ?? 0) < Math.min(0, availableMagicEp(character, magic) ?? 0));
+    const changes = [["activeEp", "Aktív Ep"], ["shield", "Esszenciapajzs"]].flatMap(([key, field]) =>
+      resources[key] !== magic[key] && (resources[key] > limits[key] || (restrictedEp && key === "activeEp"))
+        ? [{ field, before: magic[key], after: resources[key] }] : []);
+    if (changes.length && !kmSheet) return "A módosítás túllépi a megengedett erőforráskeretet.";
+    const approved = approveCharacterOverrides(character, changes);
+    if (!approved) return "A mentéshez indoklás szükséges.";
+    if (creationEditable) setCreationExtras(previous => ({ ...previous, magic: next }));
+    else setSavedCharacters(previous => previous.map(item => item === character ? { ...approved, magic: next } : item));
+    return "";
   }
 
   function commitMagicCast(characterId, calculate) {
@@ -867,6 +1023,14 @@ function characterSurvived() {
 }
   
 function validateCharacter() {
+  if (kmSheet) {
+    const valid = Boolean(name.trim() && race && Number.isSafeInteger(Number(age)) && Number(age) > 0 &&
+      stats.every(value => Number.isSafeInteger(value) && value >= 0) && adjustments.every(Number.isSafeInteger) &&
+      [jpDraft, healthDraft].every(value => value == null || Number.isFinite(value)) && (healthDraft == null || healthDraft >= 0));
+    if (!valid) alert("A karakter neve, faja és véges számértékei szükségesek.");
+    return valid;
+  }
+
   let message;
   const skillError = creationEditable && firstInvalidSkillChange(effectiveCreationSkills, creationOriginal?.skills,
     creationCharacter, creationOriginal, trainingGrants);
@@ -888,6 +1052,8 @@ function validateCharacter() {
   const checkAncestry = creationEditable && isHalfBlood && (!selectedCharacter ||
     JSON.stringify(ancestry) !== JSON.stringify(creationFields(selectedCharacter).ancestry));
   const lineage = checkAncestry ? ancestryValidation(ancestry) : {};
+  const preservedGmStats = selectedCharacter?.gmOverrides && JSON.stringify(stats) === JSON.stringify(characterStats(selectedCharacter));
+  const preservedGmAge = selectedCharacter?.gmOverrides && sameSavedAge;
   const checkGender = (creationEditable || testMode === "km") && (!selectedCharacter ||
     race !== selectedCharacter.race || gender !== (selectedCharacter.gender ?? ""));
   if (!name.trim() || !race || !Number.isInteger(Number(age)) || Number(age) < 1) {
@@ -916,13 +1082,13 @@ function validateCharacter() {
     message = "A mágikus eredetű származást a Mesélőnek jóvá kell hagynia.";
   } else if (checkGender && race === "Gilf" && gender !== "Nő") {
     message = "Gilf játékoskarakternél a Nő lehetőséget kell kiválasztani.";
-  } else if (!legacyAllocation && !stage) {
+  } else if (!preservedGmAge && !legacyAllocation && !stage) {
     message = "Az életkorhatárok még nem számíthatók ki!";
-  } else if (calculatedAgeLimits?.[3] > 0 && Number(age) > calculatedAgeLimits[3]) {
+  } else if (!preservedGmAge && calculatedAgeLimits?.[3] > 0 && Number(age) > calculatedAgeLimits[3]) {
     message = "A karakter életkora meghaladja a faj maximális életkorát!";
   } else if (!selectedCharacter && stage === "extrém") {
     message = "A senius életszakaszon túl új játékoskarakter nem indítható.";
-  } else if (statBudget == null || (!selectedCharacter && startingJp == null)) {
+  } else if (!preservedGmAge && (statBudget == null || (!selectedCharacter && startingJp == null))) {
     message = "Add meg az életkorhoz tartozó pontkeret-százalékokat!";
   } else if (creationEditable && (creationBudget == null || creationCosts.total > creationBudget)) {
     message = "A jártasságok költsége meghaladja az induló Jp-keretet.";
@@ -932,11 +1098,11 @@ function validateCharacter() {
     message = skillError;
   } else if (invalidSkill) {
     message = `A következő jártasság szintje meghaladja a megengedett maximumot: ${invalidSkill}.`;
-  } else if (total !== statBudget) {
+  } else if (!preservedGmStats && total !== statBudget) {
     message = `A főértékek összege pontosan ${statBudget} kell legyen!`;
-  } else if (!stats.every((value, index) => value >= limits[index][0] && value <= limits[index][1])) {
+  } else if (!preservedGmStats && !stats.every((value, index) => value >= limits[index][0] && value <= limits[index][1])) {
     message = "Valamelyik főérték kívül esik a faj és az életkor határértékein!";
-  } else if ((healthDraft ?? selectedCharacter?.currentFp) > stats[0] && stats[0] < maxHealth(selectedCharacter)) {
+  } else if (!preservedGmStats && (healthDraft ?? selectedCharacter?.currentFp) > stats[0] && stats[0] < maxHealth(selectedCharacter)) {
     message = "A megadott Fizikum az aktuális életerő alá esne. Előbb csökkentsd az aktuális értéket.";
   }
   if (message) alert(message);
@@ -1190,10 +1356,11 @@ function checkCharacter() {
   <input
     type="checkbox"
     checked={approvedTraits}
-    onChange={(event) => setApprovedTraits(event.target.checked)}
+    onChange={(event) => { setApprovedTraits(event.target.checked); setTraitApprovalSource(null); }}
   />
   Mesélő jóváhagyta a választást
 </label>
+{!approvedTraits && <button type="button" onClick={() => { setApprovedTraits(true); setTraitApprovalSource("test"); }}>KM jóváhagyása (TESZT)</button>}
 
     </>;
   }
@@ -1224,10 +1391,12 @@ function checkCharacter() {
   }
 
   function renderAgeSelector() {
+    if (kmSheet) return <input type="number" aria-label="Életkor" min="1" step="1" value={age}
+      onChange={event => changeAge(event.target.value)} />;
     return <>
-    <select
+    <select aria-label="Életkor"
       value={age}
-      onChange={(event) => setAge(event.target.value)}
+      onChange={(event) => changeAge(event.target.value)}
     >
       <option value="">Válassz életkort!</option>
 
@@ -1255,7 +1424,6 @@ function checkCharacter() {
       value={parent1}
       onChange={(event) => {
        setParent1(event.target.value);
-setAge("");
 if (creationEditable) setInheritedTraits({});
 setAncestry((previous) => ({
   ...previous,
@@ -1282,7 +1450,6 @@ setAncestry((previous) => ({
       value={parent2}
       onChange={(event) => {
        setParent2(event.target.value);
-setAge("");
 if (creationEditable) setInheritedTraits({});
 setAncestry((previous) => ({
   ...previous,
@@ -1359,7 +1526,7 @@ setAncestry((previous) => ({
 
   function renderRaceSelector() {
     return <>
-          <select
+          <select aria-label="Faj"
             value={race}
             onChange={(event) => changeRace(event.target.value)}
           >
@@ -1384,7 +1551,7 @@ setAncestry((previous) => ({
 
   function renderSubrace() {
     return subraces[race] && <label>Alfaj
-      <select value={subrace} onChange={(event) => {
+      <select aria-label="Alfaj" value={subrace} onChange={(event) => {
         setSubrace(event.target.value);
         setRacialSpecializations((previous) => activeRacialChoices(race, event.target.value, previous));
       }}>
@@ -1410,6 +1577,8 @@ setAncestry((previous) => ({
               }} />
             A Mesélő jóváhagyta a mágikus eredetet
           </label>}
+          {ancestryValidation(ancestry).magical && !ancestry.magicApproved && <button type="button" onClick={() =>
+            setAncestry(previous => ({ ...previous, magicApproved: true, approvalSource: "test" }))}>KM jóváhagyása (TESZT)</button>}
         </div>}
         {race && calculatedAgeLimits && <small>
           Juvenis határ {calculatedAgeLimits[0]} év · Átlagos életkor {calculatedAgeLimits[1]}–{calculatedAgeLimits[2]} év · Extrém maximum {calculatedAgeLimits[3]} év
@@ -1466,11 +1635,9 @@ setAncestry((previous) => ({
           )}
     </div>;
     return <GeneralPage mode="creation"
-      identity={{ name, race, subrace, age, gender }}
-      header={{ actions: selectedCharacterId !== null && <button type="button" onClick={() => navigate("alkotas", null)}>Új karakter</button> }}
-      links={creationEditable ? [["details", "Karakteradatok"], ["skills", "Jártasságok"], ["equipment", "Felszerelés"], ["magic", "Mágia"]].map(
-        ([id, label]) => ({ id, label, current: creationTab === id, onClick: () => openCreationTab(id) })
-      ) : undefined}
+      identity={creationIdentity}
+      header={creationHeader}
+      links={creationEditable ? creationLinks : undefined}
       character={{ ...creationCharacter, name, jp: creationBudget == null ? undefined : creationBudget - creationCosts.total }}
       stage={stage} extra={extra} budget={budget} actions={race && actions}
       onChangeHealth={race && calculatedAgeLimits ? (amount) => {
@@ -1495,99 +1662,107 @@ setAncestry((previous) => ({
       <button className="save" onClick={saveCharacter}>KARAKTER MENTÉSE</button>
     </div>
   );
-  const creationTabs = (
-    <nav className="workspace-nav" aria-label="A karakteralkotás részei">
-      <button type="button" aria-pressed={creationTab === "details"} onClick={() => openCreationTab("details")}>Karakteradatok</button>
-      <button type="button" aria-pressed={creationTab === "skills"} onClick={() => openCreationTab("skills")}>Jártasságok</button>
-      <button type="button" aria-pressed={creationTab === "equipment"} onClick={() => openCreationTab("equipment")}>Felszerelés</button>
-      <button type="button" aria-pressed={creationTab === "magic"} onClick={() => openCreationTab("magic")}>Mágia</button>
-    </nav>
-  );
-  const inPlayerView = page === "karakterlap" || (page === "test-adventure" && testMode === "player");
+  const creationLinks = [["details", "Általános"], ["skills", "Jártasságok"], ["equipment", "Felszerelés"], ["magic", "Mágia"]]
+    .map(([id, label]) => ({ id, label, current: creationTab === id, onClick: () => openCreationTab(id) }));
+  const creationIdentity = { name, race, subrace, age, gender, ancestry };
+  const creationHeader = { actions: selectedCharacterId !== null &&
+    <button type="button" onClick={() => navigate("alapadatok", null)}>Új karakter</button> };
   const selectingForPlay = page === "jatek";
+  const selectingCharacter = page === "karakterek" || selectingForPlay;
+  const sheetTitles = ["Általános", "Jártasságok", "Felszerelés", "Mágia"];
+  const adventureTitles = { overview: testMode === "km" ? "Kalandmester" : testMode === "player" ? "Játékos mód" : "Kaland kezdete",
+    messages: "Üzenetek", segments: "Harci szegmensek", map: "Világtérkép", bestiary: "Bestiárium",
+    generator: "Generátor", trials: "Titkos próbák", overrides: "Felülbírálások", notes: "KM-jegyzetek" };
+  const pageTitle = { alapadatok: "Karakteralkotás", alkotas: "Karakteralkotás", karakterek: "Karakterbetöltés", jatek: "Játék",
+    karakterlap: sheetTitles[sheetPageOnOpen - 1], "test-settings": "Beállítások",
+    "test-adventure": adventureTitles[adventureTabOnOpen] }[page];
   const playingCharacters = savedCharacters.filter((character) => character.playStatus === "playing");
+  const onPlayingSheet = page === "karakterlap" && selectedCharacter?.playStatus === "playing";
 
   return (
     <div className="app test-app">
       <main className={page === "fomenu" ? "home-screen" : "workspace-screen"}>
-        {saveBlocked && <p role="alert">A helyi karaktermentés nem írható felül. A betölthető karaktereken végzett
+        {page !== "fomenu" && <GlobalNavigation title={pageTitle} onBack={navigation.back} onHome={returnHome}
+          hideBack={onPlayingSheet} hideHome={onPlayingSheet || (page === "test-settings" && settingsFromPlayingSheet)} />}
+        {saveBlocked && <p className="campaign-notice" role="alert">A helyi karaktermentés nem írható felül. A betölthető karaktereken végzett
           módosítások csak az aktuális munkamenetben érhetők el.</p>}
         {page === "fomenu" ? (
-          <MainMenu characters={savedCharacters} adventure={adventure}
-            onNew={() => navigate("alkotas", null)} onLoad={openMenuCharacter}
+          <MainMenu viewMemory={navigation.viewMemory} characters={savedCharacters} adventure={adventure}
+            onNew={() => navigate("alapadatok", null)} onLoad={openMenuCharacter}
             onEdit={(character) => openMenuCharacter(character, true)} onDelete={startDelete}
-            onSheet={openPlayerCharacter} onCodex={(character) => openPlayerCharacter(character, 4)} onSettings={() => navigate("test-settings", null)} onChat={openMenuChat}
-            onPlay={() => navigate("jatek", null)} onSaved={() => navigate("karakterek", null)}
+            onSettings={() => navigate("test-settings", null)}
             onGM={() => selectTestMode("km")} />
-        ) : (
-          <nav className="workspace-nav" aria-label="Visszalépés">
-            {!inPlayerView && page !== "test-settings" &&
-              <button className="workspace-home" type="button" onClick={returnHome}>Vissza a főmenübe</button>}
-            {page !== "test-settings" && <button className="workspace-settings" type="button" onClick={() => navigate("test-settings", null)}>Beállítások</button>}
-            {testMode && page !== "test-adventure" &&
-              <button type="button" onClick={() => navigate("test-adventure", null)}>Kaland</button>}
-            {page !== "karakterek" && (
-              <button className="workspace-saved" type="button" onClick={() => navigate("karakterek", null)}>Mentett karakterek</button>
-            )}
-          </nav>
-        )}
-        {page === "test-settings" && <Suspense fallback={<p role="status">Beállítások betöltése…</p>}><TestSettings mode={testMode} onMode={selectTestMode}
-          onHome={() => {
-            if (window.confirm("Visszatérsz a főmenübe?")) returnHome();
-          }} onExport={exportCharacters} onImport={importCharacters} /></Suspense>}
-        {page === "test-adventure" && <Suspense fallback={<p role="status">Kaland betöltése…</p>}>
-          {(adventure.blocked || adventureWriteFailed) && <p role="alert">A kaland adatai csak az aktuális munkamenetben módosíthatók.</p>}
-          <TestMode key={testMode} mode={testMode} initialTab={adventureTabOnOpen} initialCharacterId={adventureCharacterId} characters={savedCharacters.some(({ id }) => String(id) === sampleCharacter.id)
+        ) : null}
+        {(page === "alkotas" || page === "test-adventure" || selectingCharacter) &&
+          <nav className="campaign-navigation context-navigation" aria-label="Kapcsolódó nézetek">
+            <button type="button" onClick={() => navigate("test-settings", null)}>Beállítások</button>
+            {page !== "karakterek" && <button type="button" onClick={() => navigate("karakterek", null)}>Mentett karakterek</button>}
+          </nav>}
+        {page === "test-settings" && <Suspense fallback={<p className="campaign-notice" role="status">Beállítások betöltése…</p>}>
+          <TestSettings mode={testMode} onMode={selectTestMode} onExport={exportCharacters} onImport={importCharacters}
+            onReturnHome={settingsFromPlayingSheet ? () => {
+              if (window.confirm("Biztosan visszalépsz a főmenübe? Ezzel elhagyod az aktív játéknézetet.")) returnHome();
+            } : undefined} />
+        </Suspense>}
+        {page === "test-adventure" && <Suspense fallback={<p className="campaign-notice" role="status">Kaland betöltése…</p>}>
+          {(adventure.blocked || adventureWriteFailed) && <p className="campaign-notice" role="alert">A kaland adatai csak az aktuális munkamenetben módosíthatók.</p>}
+          <TestMode viewMemory={navigation.viewMemory} key={`${navigation.viewId}-${testMode}`} mode={testMode} onTabChange={setAdventureTabOnOpen} onRecipientChange={setAdventureCharacterId} initialTab={adventureTabOnOpen} initialCharacterId={adventureCharacterId} characters={savedCharacters.some(({ id }) => String(id) === sampleCharacter.id)
             ? playingCharacters : [...playingCharacters, sampleCharacter]}
             adventure={adventure} onChange={updateAdventure} onSelectMode={selectTestMode} onOpenCharacter={openTestCharacter} />
         </Suspense>}
+        {page === "alapadatok" && <CharacterOpening
+          fields={<>{<label>Faj{renderRaceSelector()}</label>}{renderSubrace()}{renderGender()}
+            {race && calculatedAgeLimits && <label>Életkor{renderAgeSelector()}</label>}
+            {isHalfBlood && renderAncestryFields()}
+            {isHalfBlood && ancestryValidation(ancestry).magical && <label>
+              <input type="checkbox" checked={ancestry.magicApproved === true} onChange={event =>
+                setAncestry(previous => ({ ...previous, magicApproved: event.target.checked }))} />
+              A Mesélő jóváhagyta a mágikus eredetet
+            </label>}</>}
+          error={openingError({ race, subrace, gender, age, ancestry, ageLimits: calculatedAgeLimits })}
+          onBack={navigation.back}
+          onApprove={() => navigation.push({ page: "alkotas", characterId: selectedCharacterId,
+            editorFields, testMode, adventureCharacterId }, { skipConfirmation: true })} />}
+        {page === "alkotas" && saveFeedback && <p className="campaign-notice" role="status">{saveFeedback}</p>}
         {page === "alkotas" && (
-        <div className="creation-workspace" style={ancestryTheme(race, subrace)}>
-          {creationTab !== "details" && <header className="character-cover creation-cover">
-            <div className="character-cover-art" aria-hidden="true" />
-            <div className="character-cover-caption">
-              <h2>Karakteralkotás</h2>
-              {race && <p>{[race, subrace].filter(Boolean).join(" · ")}</p>}
-            </div>
-          {selectedCharacterId !== null && (
-            <button className="save" onClick={() => navigate("alkotas", null)}>
-              Új karakter
-            </button>
-          )}
-
-        </header>}
-
-        {creationEditable && creationTab !== "details" && creationTabs}
-        {creationEditable && creationTab === "skills"
-          ? <><AlkotasiJartassagok character={creationCharacter} budget={creationBudget} costs={creationCosts} grants={creationGrants} racialGrants={racialSkills}
+          creationEditable && creationTab !== "details" ?
+            <CharacterWorkspace character={creationIdentity} subtitle={creationLinks.find(link => link.current)?.label}
+              mode="creation" className="character-creation" header={creationHeader} links={creationLinks}>
+              {creationTab === "skills" ? <Jartassagok character={creationCharacter} creation>
+                <AlkotasiJartassagok viewMemory={navigation.viewMemory} character={creationCharacter} budget={creationBudget} costs={creationCosts} grants={creationGrants} racialGrants={racialSkills}
             trainingGrants={trainingGrants} onPackageChange={changeTrainingPackage}
             original={creationOriginal} onAcademicCodex={(codex) => {
               const academicSpecialization = selectAcademicCodex(creationCharacter.magic?.academicSpecialization, codex);
-              if (!validAcademicSpecialization(academicSpecialization) ||
-                  !window.confirm("A Kalandmester jóváhagyta az akadémikus szakosodás módosítását?")) return;
-              setCreationExtras((previous) => ({ ...previous, magic: { ...creationCharacter.magic, academicSpecialization } }));
+              if (!validAcademicSpecialization(academicSpecialization)) return;
+              setCreationExtras((previous) => ({ ...previous, magic: { ...creationCharacter.magic, academicSpecialization, academicSpecializationApproval: { source: "test", codex } } }));
             }} onChange={changeCreationSkill} onClarify={clarifyCreationSkill} />
-          {creationActions}</>
-          : creationEditable && creationTab === "equipment"
-            ? <><AlkotasiFelszereles equipment={creationCharacter.equipment}
-              onChange={(equipment) => setCreationExtras((previous) => ({ ...previous, equipment }))} />{creationActions}</>
-          : creationEditable && creationTab === "magic"
-            ? <Suspense fallback={<p role="status">Varázskönyv betöltése…</p>}><CreationSection key="magic" Editor={Magia} character={creationCharacter}
-              onSave={(magic) => setCreationExtras((previous) => ({ ...previous, magic }))} />{creationActions}</Suspense>
-          : renderCharacterFields(creationActions)}
-        </div>)}
+              </Jartassagok>
+                : creationTab === "equipment" ? <Felszereles character={creationCharacter} creation viewMemory={navigation.viewMemory} saveView={navigation.saveView}
+                  onSave={(_, equipment) => setCreationExtras(previous => ({ ...previous, equipment }))} />
+                : <MagicWorkshop character={creationCharacter} creation onResources={resources => saveMagicResources(creationCharacter, resources)} codex={selectedCodex} onCodex={setSelectedCodex}
+                    onUpdate={operation => {
+                      setCreationExtras(previous => ({ ...previous,
+                        magic: operation(creationCharacter, readMagic({ magic: previous.magic ?? creationCharacter.magic })) }));
+                    }} />}
+              {creationActions}
+            </CharacterWorkspace>
+            : renderCharacterFields(creationActions)
+        )}
         {page === "karakterlap" && (
-          <Suspense fallback={<p role="status">Karakterlap betöltése…</p>}><Karakterlap key={selectedCharacterId} initialEditing={sheetEditingOnOpen} initialPage={sheetPageOnOpen}
+          <Suspense fallback={<p role="status">Karakterlap betöltése…</p>}><Karakterlap key={`${navigation.viewId}-${selectedCharacterId}`} initialEditing={sheetEditingOnOpen} initialPage={sheetPageOnOpen}
+            viewMemory={navigation.viewMemory} saveView={navigation.saveView} onPageChange={setSheetPageOnOpen} onEditingChange={setSheetEditingOnOpen}
+            codex={selectedCodex} onCodex={setSelectedCodex} onLibrary={() => navigate("karakterek", null)}
             character={selectedCharacter}
             stage={ageStage(selectedCharacter?.age, selectedCharacter?.ancestry?.parents?.length === 2
               ? getAncestryAgeLimits(selectedCharacter.ancestry) : ageLimits[selectedCharacter?.race])}
             onSaveSkills={saveSkills}
-            onSaveEquipment={saveEquipment} onSaveMagic={saveMagic} onMagicCast={saveBlocked ? undefined : commitMagicCast}
+            onSaveEquipment={saveEquipment} onMagicResources={saveMagicResources} onMagicCast={saveBlocked ? undefined : commitMagicCast}
             onStartCharacterEdit={() => loadCharacter(selectedCharacter)}
             onCancelCharacterEdit={() => loadCharacter(selectedCharacter)}
             onFinalizeCharacterEdit={() => !characterFieldsChanged || saveCharacter({ notify: false })}
             mode={testMode === "km" ? "gm" : "player"}
-            onSettings={() => navigate("test-settings", null)}
+            onSettings={() => selectedCharacter?.playStatus === "playing"
+              ? openPlayingCharacterSettings() : navigate("test-settings", null)}
             onChat={() => openMenuChat(selectedCharacter)}
             unread={unreadMessages(adventure, selectedCharacterId, "player")}
             onChangeHealth={(amount, staged) => {
@@ -1600,9 +1775,22 @@ setAncestry((previous) => ({
               changed: characterFieldsChanged,
               stats, adjustments, limits, remaining, stage, notes, setNotes,
               profile, setProfile: updateProfile, health: healthDraft, advantages, disadvantages,
-              identity: { name, race, subrace, age, gender },
+              identity: { name, race, subrace, age, gender, ancestry },
+              override: kmSheet,
+              componentOverrides: componentDraft,
+              changeComponent: kmSheet ? (index, direction, value) => {
+                if (value !== "" && !Number.isSafeInteger(Number(value))) return;
+                setComponentDraft(previous => Object.assign([...previous], {
+                  [index]: { ...previous[index], [direction]: value === "" ? null : Number(value) },
+                }));
+              } : undefined,
+              healthField: kmSheet && <input type="number" step="any" aria-label="Aktuális életerő"
+                value={healthDraft ?? selectedCharacter.currentFp ?? maxHealth(selectedCharacter)}
+                onChange={event => setHealthDraft(event.target.value === "" ? null : Number(event.target.value))} />,
+              jp: kmSheet && <input type="number" aria-label="Elkölthető Jp" step="any"
+                value={jpDraft ?? selectedCharacter.jp ?? 0} onChange={event => setJpDraft(event.target.value === "" ? null : Number(event.target.value))} />,
               gender: testMode === "km" ? renderGender() : null,
-              resourceFields: testMode === "km" ? (key, maximum) => <input type="number" min="0" max={maximum} step="any"
+              resourceFields: testMode === "km" ? (key) => <input type="number" min="0" step="any"
                 aria-label={key === "activeEp" ? "Aktuális aktív Ep" : "Aktuális Esszenciapajzs"}
                 value={(Object.hasOwn(resourceDraft, key) ? resourceDraft[key] : selectedCharacter.magic?.[key]) ?? ""}
                 onChange={event => {
@@ -1612,28 +1800,33 @@ setAncestry((previous) => ({
               changeStat, changeAdjustment,
               name: <input aria-label="Karakter neve" value={name} onChange={(event) => setName(event.target.value)} />,
               religion: <VallasValaszto value={religion} original={creationFields(selectedCharacter).religion} onChange={setReligion} />,
-              race: null,
-              age: race && calculatedAgeLimits ? renderAgeSelector() : null,
+              race: kmSheet ? renderRaceSelector() : null,
+              subrace: kmSheet ? renderSubrace() : null,
+              age: race && (kmSheet || calculatedAgeLimits) ? renderAgeSelector() : null,
               ancestry: isHalfBlood ? renderAncestryFields() : null,
               ageOptions: renderAgePointOptions(),
               renderTraits,
             }}
-            confirmLeaving={confirmLeaving}
+            confirmTabSwitch={confirmTabSwitch}
           /></Suspense>
         )}
-        {(page === "karakterek" || selectingForPlay) && (
-          <section className="panel" aria-labelledby="saved-characters-title">
-            <h2 id="saved-characters-title">{selectingForPlay ? "Válassz karaktert a játékhoz" : "Karakterbetöltés"}</h2>
+        {selectingCharacter && (
+          <section className="general-sheet character-library" data-mode="selection" aria-labelledby="saved-characters-title">
+            <h2 id="saved-characters-title" className="character-section-title">{selectingForPlay ? "Válassz karaktert a játékhoz" : "Karakterbetöltés"}</h2>
             <p>{selectingForPlay ? "A játékba helyezett karakterek karakterlapja innen nyitható meg."
               : "A tervezetek a karakteralkotásban szerkeszthetők. A már játékba helyezett karakterek a karakterlapon kezelhetők."}</p>
             {activationFeedback && <p role={activationFeedback.error ? "alert" : "status"}>{activationFeedback.text}</p>}
             {savedCharacters.length === 0 && <p>Nincs mentett karakter.</p>}
-            {savedCharacters.map((character) => (
-              <article key={character.id} className="attribute">
+            <div className="character-library-grid">{savedCharacters.map((character) => (
+              <article key={character.id} className="general-frame character-library-card"
+                style={pageAncestryTheme(character.race, character.subrace, character.gender)}>
+                <div className="character-library-portrait" aria-hidden="true" />
+                <div className="character-library-info">
                 <h3>{character.name}</h3>
-                <p>{[character.race, character.age != null && `${character.age} éves`].filter(Boolean).join(" · ")}</p>
+                <p>{[character.race, character.subrace, character.age != null && `${character.age} éves`].filter(Boolean).join(" · ")}</p>
                 <p>Állapot: <strong>{character.playStatus === "playing" ? "Játékban"
                   : character.playStatus === "draft" ? "Tervezet" : "Régi mentés · besorolásra vár"}</strong></p>
+                <div className="character-library-actions">
                 {character.playStatus === "draft" && <>
                   {!selectingForPlay && <button className="save" type="button" onClick={() => navigate("alkotas", character)}>Karakter szerkesztése</button>}
                   <button className="save" type="button" onClick={() => setPlayStatus(character, "playing")}>Játékba helyezés</button>
@@ -1650,16 +1843,16 @@ setAncestry((previous) => ({
                   <button className="save" type="button" onClick={() => setPlayStatus(character, "draft")}>Még nem játszott</button>
                   <button className="save" type="button" onClick={() => setPlayStatus(character, "playing")}>Már játékban volt</button>
                 </>}
+                </div>
+                </div>
               </article>
-            ))}
+            ))}</div>
           </section>
         )}
 {deletingCharacter && (
-  <div className="modal-overlay">
-    <section className="modal-panel">
+  <ApplicationDialog title={deleteStep === 1 ? "Biztosan törlöd?" : "Nem gondoltad meg magad?"}>
       {deleteStep === 1 && (
         <>
-          <h2>Biztosan törlöd?</h2>
           <p>
             Biztos törölni akarod {deletingCharacter.name} karaktert?
           </p>
@@ -1680,7 +1873,6 @@ setAncestry((previous) => ({
 
       {deleteStep === 2 && (
         <>
-          <h2>Nem gondoltad meg magad?</h2>
           <p>{deletingCharacter.name} sorsa a te kezedben van.</p>
           <button className="save" onClick={characterDied}>
             Meghalt
@@ -1690,20 +1882,16 @@ setAncestry((previous) => ({
           </button>
         </>
       )}
-    </section>
-  </div>
+  </ApplicationDialog>
 )}
 
 {farewellMessage && (
-  <div className="modal-overlay">
-    <section className="modal-panel">
-    <h2>Búcsú a kaland végén</h2>
+  <ApplicationDialog title="Búcsú a kaland végén">
     <p>{farewellMessage}</p>
     <button className="save" onClick={() => setFarewellMessage("")}>
       Bezárás
     </button>
-  </section>
-</div>)}</main>
+  </ApplicationDialog>)}</main>
    
     </div>
   );

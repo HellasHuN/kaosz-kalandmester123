@@ -14,7 +14,7 @@ async function verify(page, width) {
   page.on("pageerror", error => errors.push(error.message));
   let accept = true;
   page.on("dialog", async dialog => {
-    await (accept ? dialog.accept() : dialog.dismiss());
+    await (accept && dialog.type() !== "prompt" ? dialog.accept() : dialog.dismiss());
     accept = true;
   });
   const button = name => page.getByRole("button", { name, exact: true });
@@ -30,7 +30,7 @@ async function verify(page, width) {
   const assertPortrait = async file => {
     const image = await header.evaluate(el => el.style.getPropertyValue("--ancestry-portrait"));
     assert.ok(image.includes(file), image);
-    assert.ok((await page.request.get(image.match(/url\("([^"]+)"\)/)[1])).ok());
+    assert.ok((await page.request.get(new URL(image.match(/url\("([^"]+)"\)/)[1], page.url()).href)).ok());
   };
   const fit = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   async function backFromSheet() {
@@ -42,16 +42,51 @@ async function verify(page, width) {
   await page.reload();
   await button("Betöltés").click();
   await body.waitFor();
-  await assertPortrait("human-male.webp");
+  await assertPortrait("race-03.webp");
+  const engravedAssets = [
+    [header, "backgroundImage", "human-hero"],
+    [header.locator("h2"), "backgroundImage", "title-engraving"],
+    [body.locator('.general-attribute[data-attribute="0"] i'), "backgroundImage", "physique-engraving"],
+    [body.locator(".general-info"), "borderImageSource", "panel-engraving"],
+  ];
+  for (const [element, property, name] of engravedAssets) {
+    const image = await element.evaluate((el, key) => getComputedStyle(el)[key], property);
+    const url = image.match(/url\("([^"]+)"\)/)?.[1];
+    assert.ok(url?.includes(name), image);
+    assert.ok(await page.evaluate(async source => {
+      const graphic = new Image();
+      graphic.src = source;
+      await graphic.decode();
+      return graphic.naturalWidth > 0;
+    }, url), url);
+  }
   assert.equal(await button("Mentett karakterek").count(), 0);
   assert.deepEqual(await body.locator(".general-attribute output").evaluateAll(els => els.map(el => el.getAttribute("aria-label"))),
     ["Fizikum","Erő","Szívósság","Rátermettség","Ügyesség","Reflex","Tudat","Intelligencia","Lelkierő",
       "Esszencia","Varázserő","Esszenciapajzs","Érzékelés","Érzékszerv","Intuíció"]);
   assert.ok(await button("Életerő növelése").isDisabled());
-  assert.equal(await button("Vissza a főmenübe").count(), 0);
+  assert.equal(await button("Főmenü").count(), 0);
   assert.match(await body.innerText(), /20 \/ 55/);
   await fit();
   await photo("jatekos");
+  const navigation = page.getByRole("navigation", { name: "Karakterlap oldalai" });
+  for (const [tab, heading] of [
+    ["Jártasságok", "Jártasságok"], ["Felszerelés", "Páncélzat és védettségi zónák"], ["Mágia", "Mágia és varázslatok"],
+  ]) {
+    await navigation.getByRole("button", { name: tab, exact: true }).click();
+    const panel = page.getByRole("heading", { name: heading });
+    await panel.waitFor();
+    await fit();
+    if (tab === "Felszerelés") {
+      assert.equal(await page.locator(".armor-label").count(), 11);
+      assert.ok(await page.locator(".armor-figure img").evaluate(async image => {
+        await image.decode();
+        return image.naturalWidth > 0;
+      }));
+    }
+  }
+  await navigation.getByRole("button", { name: "Általános", exact: true }).click();
+  await body.waitFor();
   await button("Életerő csökkentése").click();
   assert.equal(await fp.innerText(), "41");
   assert.match(await body.innerText(), /Sebszint: 4 \/ 10/);
@@ -77,7 +112,7 @@ async function verify(page, width) {
   const race = body.getByRole("combobox", { name: /^Faj/ });
   await race.selectOption("Ember");
   await body.getByLabel("Nem", { exact: true }).selectOption("Nő");
-  await assertPortrait("human-female.webp");
+  await assertPortrait("race-04.webp");
   const startingHealth = Number(await fp.innerText());
   await button("Életerő csökkentése").click();
   assert.equal(Number(await fp.innerText()), startingHealth - 1);
@@ -98,18 +133,18 @@ async function verify(page, width) {
   await photo("alkotas");
   await race.selectOption("Elf");
   await body.getByLabel(/^Alfaj/).selectOption("Erdei elf");
-  await assertPortrait("forest-elf-female.webp");
+  await assertPortrait("variant-02.webp");
   await photo("erdei-elf");
   await race.selectOption("Gilf");
   assert.equal(await body.getByLabel("Nem", { exact: true }).locator("option[value='Férfi']").count(), 0);
   assert.equal(await body.getByLabel("Nem", { exact: true }).getByText("Férfi", { exact: true }).count(), 0);
-  await assertPortrait("gilf-female.webp");
+  await assertPortrait("race-06.webp");
   await photo("gilf");
   assert.equal(await button("Kódex").count(), 0);
   accept = false;
-  await button("Vissza a főmenübe").click();
+  await button("Főmenü").click();
   await header.waitFor();
-  await button("Vissza a főmenübe").click();
+  await button("Főmenü").click();
   await button("Kalandmester").click();
   await button("Karakterlap megnyitása").click();
   assert.equal(await button("Életerő növelése").isEnabled(), true);
@@ -122,7 +157,7 @@ async function verify(page, width) {
   await button("Véglegesítés").click();
   await page.waitForFunction(() => JSON.parse(localStorage.getItem("kaosz-karakterek"))[0].magic.activeEp === 18);
   assert.equal((await read())[0].profile.hairColor, "Barna");
-  await button("Chat").click();
+  await button("Értesítések").click();
   await page.getByRole("button", { name: "Üzenetek", exact: true }).waitFor();
   assert.deepEqual(errors, []);
 }

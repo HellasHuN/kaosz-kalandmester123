@@ -30,7 +30,7 @@ export const forms = {
 export function readMagic(character) {
   return {
     activeEp: null, shield: null, academicCodices: [], sacredCodices: [],
-    patron: "", druid: false, shaman: false, evilPriest: false, acquisitions: [], restrictedSpells: [], ...character.magic,
+    castingLog: [], patron: "", druid: false, shaman: false, evilPriest: false, acquisitions: [], restrictedSpells: [], ...character.magic,
   };
 }
 
@@ -74,6 +74,11 @@ export function academicMagicTrial(character, magic, spell, difficulty) {
   const base = emeraldTargets[level - 1]?.[difficulty - 1];
   const benefits = academicAccess(magic, spell);
   return { ...benefits, level, target: base == null ? null : Math.min(100, base + benefits.bonus) };
+}
+
+export function sacredMagicTrial(character, difficulty) {
+  const level = character.skills?.["Elhivatottság*"] ?? 0;
+  return { level, target: emeraldTargets[level - 1]?.[difficulty - 1] ?? null };
 }
 
 function normalizeCodexName(value) {
