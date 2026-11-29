@@ -8,7 +8,9 @@
     "build": "vite build",
     "test": "node --test",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:ezust": "vite --config vite.ezust.config.js --open /ezust.html",
+    "build:ezust": "vite build --config vite.ezust.config.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
