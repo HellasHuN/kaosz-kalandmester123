@@ -1,3 +1,6 @@
+import { CharacterOpening, MainMenu, MenuDialog, Portrait } from "./KaoszNyito.jsx";
+import { openingError } from "./karakterNyitas.js";
+import KarakterlapElsoOldal from "./KarakterlapElsoOldal.jsx";
 import { readCharacters, writeCharacters } from "./karakterMentes.js";
 import { devotionError, devotionSkill } from "./elhivatottsag.js";
 import { ancestryValidation, creationGenderOptions, fixedParentRace, getBreedingStatus } from "./szarmazas.js";
@@ -242,6 +245,7 @@ const previousSave = useRef(initialSaves.raw);
 const [devotionApproval, setDevotionApproval] = useState(null);
 const [selectedCharacterId, setSelectedCharacterId] = useState(null);
 const [creationTab, setCreationTab] = useState("details");
+const [showCreationFields, setShowCreationFields] = useState(false);
 const [creationSkills, setCreationSkills] = useState({});
 const [creationClarifications, setCreationClarifications] = useState({});
 const [creationExtras, setCreationExtras] = useState({});
@@ -428,13 +432,13 @@ const calculatedAgeLimits =
 
 function changeRace(value) {
   setRace(value);
-  if (creationEditable) {
+  if (creationEditable || page === "alapadatok") {
     setSubrace("");
     setSelectedRacialAbilities([]);
     setRacialSpecializations({});
     setInheritedTraits({});
   }
-  if (creationEditable && !creationGenderOptions(value).includes(gender)) setGender("");
+  if ((creationEditable || page === "alapadatok") && !creationGenderOptions(value).includes(gender)) setGender("");
     setAncestry({
     race: value,
     parents: [],
@@ -496,6 +500,7 @@ function changeRace(value) {
     setAdjustments(next);
   }
   function changeGrandparent(parentIndex, grandparentIndex, value) {
+  if (page === "alapadatok") setAge("");
   if (creationEditable) setInheritedTraits({});
   setAncestry((previous) => {
     const parents = [...previous.parents];
@@ -525,7 +530,6 @@ function changeRace(value) {
   });
 }
 function saveCharacter({ notify = true } = {}) {
-  if (page === "alkotas" && !creationEditable) return false;
   if (creationEditable && document.querySelector('[data-unsaved="true"]')) {
     alert("Előbb alkalmazd az aktuális fül módosításait a készülő karakterre.");
     return false;
@@ -538,6 +542,17 @@ function saveCharacter({ notify = true } = {}) {
   if (selectedCharacterId !== null && !existingCharacter) {
     alert("A betöltött karaktert már eltávolítottad.");
     return false;
+  }
+
+  if (page === "alkotas" && !creationEditable) {
+    const editableFields = { name: name.trim(), religion, stats, adjustments, advantages, disadvantages, traitValues, approvedTraits };
+    const changes = Object.fromEntries(Object.entries(editableFields).filter(([key, value]) =>
+      JSON.stringify(value) !== JSON.stringify(savedFields[key])));
+    setSavedCharacters((previous) => previous.map((saved) =>
+      saved.id === existingCharacter.id ? { ...saved, ...changes } : saved));
+    setName(editableFields.name);
+    if (notify) alert(saveBlocked ? "A karakter az aktuális munkamenetben frissült." : "A karakter sikeresen elmentve!");
+    return true;
   }
 
   const selectedTalents = advantages.includes(TEHETSEG) ? talentSkills.filter(Boolean) : [];
@@ -619,7 +634,8 @@ ancestry: JSON.parse(JSON.stringify(ancestry)),
   function loadCharacter(character, forCreation = false) {
     setDevotionApproval(null);
     setCreationTab("details");
-    setCreationSkills(forCreation ? purchasedCreationSkills(character) : {});
+    setShowCreationFields(forCreation);
+    setCreationSkills(forCreation && character?.playStatus === "draft" ? purchasedCreationSkills(character) : {});
     setCreationClarifications({});
     setCreationExtras({});
     const fields = creationFields(character);
@@ -656,34 +672,25 @@ ancestry: JSON.parse(JSON.stringify(ancestry)),
 
   function confirmLeaving() {
     const hasChanges = (page === "alkotas" && (characterFieldsChanged ||
-      Object.keys(creationExtras).length > 0 || Object.keys(creationClarifications).length > 0 ||
-      JSON.stringify(creationSkills) !== JSON.stringify(purchasedCreationSkills(creationOriginal))))
+      (creationEditable && (Object.keys(creationExtras).length > 0 || Object.keys(creationClarifications).length > 0 ||
+        JSON.stringify(creationSkills) !== JSON.stringify(purchasedCreationSkills(creationOriginal))))))
       || document.querySelector('[data-unsaved="true"]');
     return !hasChanges || window.confirm("Nem mentett módosítások vannak. Biztosan továbblépsz mentés nélkül?");
   }
 
   function navigate(nextPage, character) {
-    if (!confirmLeaving()) return;
-    if (nextPage === "alkotas" && character &&
-        (page !== "visszatoltes" || character.playStatus !== "draft")) return;
-    if (nextPage === "karakterlap" && character?.playStatus !== "playing") return;
+    if (!confirmLeaving()) return false;
     if (character !== undefined) loadCharacter(character, nextPage === "alkotas");
     setPage(nextPage);
     window.scrollTo(0, 0);
+    return true;
   }
 
-  function setPlayStatus(character, nextStatus) {
-    const legacy = nextStatus === "draft";
-    if (legacy ? character.playStatus != null : character.playStatus === "playing") return;
-    const message = legacy
-      ? `Megerősíted, hogy ${character.name} még soha nem került játékba?`
-      : character.playStatus == null
-        ? `Megerősíted, hogy ${character.name} már játékban volt? Ezután a Karakter betöltése listában jelenik meg.`
-        : `Játékba helyezed ${character.name} karaktert? Ezután nem tölthető vissza a karakteralkotásba.`;
-    if (!window.confirm(message)) return;
-    setSavedCharacters((previous) => previous.map((saved) =>
-      saved.id === character.id && (legacy ? saved.playStatus == null : saved.playStatus !== "playing")
-        ? { ...saved, playStatus: nextStatus } : saved));
+  function enterPlay(character) {
+    if (navigate("karakterlap", character) && character.playStatus !== "playing") {
+      setSavedCharacters((previous) => previous.map((saved) =>
+        saved.id === character.id ? { ...saved, playStatus: "playing" } : saved));
+    }
   }
 
   function openCreationTab(nextTab) {
@@ -1104,6 +1111,7 @@ function checkCharacter() {
   function renderAgeSelector() {
     return <>
     <select
+      aria-label="Életkor"
       value={age}
       onChange={(event) => setAge(event.target.value)}
     >
@@ -1127,8 +1135,8 @@ function checkCharacter() {
   <>
     <h3>Szülők származása</h3>
 
-    <label>Első szülő faja</label>
- <select
+    <label htmlFor="kn-parent-one">Első szülő faja</label>
+<select id="kn-parent-one"
   disabled={race.startsWith("Félvér")}
       value={parent1}
       onChange={(event) => {
@@ -1155,8 +1163,8 @@ setAncestry((previous) => ({
   ))}
     </select>
 
-    <label>Második szülő faja</label>
-    <select
+    <label htmlFor="kn-parent-two">Második szülő faja</label>
+<select id="kn-parent-two"
       value={parent2}
       onChange={(event) => {
        setParent2(event.target.value);
@@ -1184,8 +1192,8 @@ setAncestry((previous) => ({
   ))}
     </select><h4>Első szülő nagyszülei</h4>
 
-<label>Első nagyszülő</label>
-<select
+<label htmlFor="kn-grandparent-one">Első nagyszülő</label>
+<select id="kn-grandparent-one"
   value={ancestry.parents[0]?.parents?.[0]?.race || ""}
   onChange={(event) => changeGrandparent(0, 0, event.target.value)}
 >
@@ -1195,8 +1203,8 @@ setAncestry((previous) => ({
   ))}
 </select>
 
-<label>Második nagyszülő</label>
-<select
+<label htmlFor="kn-grandparent-two">Második nagyszülő</label>
+<select id="kn-grandparent-two"
   value={ancestry.parents[0]?.parents?.[1]?.race || ""}
   onChange={(event) => changeGrandparent(0, 1, event.target.value)}
 >
@@ -1208,8 +1216,8 @@ setAncestry((previous) => ({
 
 <h4>Második szülő nagyszülei</h4>
 
-<label>Harmadik nagyszülő</label>
-<select
+<label htmlFor="kn-grandparent-three">Harmadik nagyszülő</label>
+<select id="kn-grandparent-three"
   value={ancestry.parents[1]?.parents?.[0]?.race || ""}
   onChange={(event) => changeGrandparent(1, 0, event.target.value)}
 >
@@ -1219,8 +1227,8 @@ setAncestry((previous) => ({
   ))}
 </select>
 
-<label>Negyedik nagyszülő</label>
-<select
+<label htmlFor="kn-grandparent-four">Negyedik nagyszülő</label>
+<select id="kn-grandparent-four"
   value={ancestry.parents[1]?.parents?.[1]?.race || ""}
   onChange={(event) => changeGrandparent(1, 1, event.target.value)}
 >
@@ -1238,6 +1246,7 @@ setAncestry((previous) => ({
   function renderRaceSelector() {
     return <>
           <select
+            aria-label="Faj"
             value={race}
             onChange={(event) => changeRace(event.target.value)}
           >
@@ -1251,8 +1260,31 @@ setAncestry((previous) => ({
     </>;
   }
 
-  function renderCharacterFields(actions) {
+  function renderSubtypeAndGender() {
     const genderOptions = creationGenderOptions(race);
+    return <>
+      {subraces[race] && <label>Alfaj
+        <select aria-label="Alfaj" value={subrace} onChange={(event) => {
+          setSubrace(event.target.value);
+          setRacialSpecializations((previous) => activeRacialChoices(race, event.target.value, previous));
+        }}>
+          <option value="">Válassz alfajt!</option>
+          {subraces[race].map((variant) => <option key={variant}>{variant}</option>)}
+        </select>
+      </label>}
+          <label>Nem
+            <select aria-label="Nem" value={gender} onChange={(event) => setGender(event.target.value)}>
+              <option value="">{race === "Gennymanó" ? "Nincs elkülönült nem" : "Nincs megadva"}</option>
+              {gender && !genderOptions.includes(gender) && (
+                <option value={gender}>{gender} (mentett érték)</option>
+              )}
+              {genderOptions.map((option) => <option key={option}>{option}</option>)}
+            </select>
+          </label>
+    </>;
+  }
+
+  function renderCharacterFields(actions) {
     const abilityOptions = racialAbilities[race] ?? [];
     return <div className="creation-fields">
       <section className="panel creation-panel">
@@ -1261,35 +1293,22 @@ setAncestry((previous) => ({
           <label>Karakter neve
             <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Karakter neve" />
           </label>
-          <label>Faj{renderRaceSelector()}</label>
-          {subraces[race] && <label>Alfaj
-            <select value={subrace} onChange={(event) => {
-              setSubrace(event.target.value);
-              setRacialSpecializations((previous) => activeRacialChoices(race, event.target.value, previous));
-            }}>
-              <option value="">Válassz alfajt!</option>
-              {subraces[race].map((variant) => <option key={variant}>{variant}</option>)}
-            </select>
-          </label>}
-          <label>Nem
-            <select value={gender} onChange={(event) => setGender(event.target.value)}>
-              <option value="">{race === "Gennymanó" ? "Nincs elkülönült nem" : "Nincs megadva"}</option>
-              {gender && !genderOptions.includes(gender) && (
-                <option value={gender}>{gender} (mentett érték)</option>
-              )}
-              {genderOptions.map((option) => <option key={option}>{option}</option>)}
-            </select>
-          </label>
+          {creationEditable ? <><label>Faj{renderRaceSelector()}</label>
+            {renderSubtypeAndGender()}</> : <>
+              <div><strong>Faj</strong><p>{[race, subrace].filter(Boolean).join(" · ")}</p></div>
+              <div><strong>Nem</strong><p>{gender || "—"}</p></div>
+            </>}
           <label>Vallás
             <VallasValaszto value={religion} original={creationFields(selectedCharacter).religion} onChange={setReligion} />
           </label>
           {race && calculatedAgeLimits && <>
-            <label>Életkor{renderAgeSelector()}</label>
+            {creationEditable ? <label>Életkor{renderAgeSelector()}</label>
+              : <div><strong>Életkor</strong><p>{age} év</p></div>}
             <div><strong>Életszakasz</strong><p>{stage ?? "—"}</p></div>
-            {renderAgePointOptions()}
+            {creationEditable && renderAgePointOptions()}
           </>}
         </div>
-        {isHalfBlood && <div className="creation-ancestry"><h4>Származás</h4>{renderAncestryFields()}
+        {isHalfBlood && creationEditable && <div className="creation-ancestry"><h4>Származás</h4>{renderAncestryFields()}
           {ancestryValidation(ancestry).magical && <label>
             <input type="checkbox" checked={ancestry.magicApproved === true}
               onChange={(event) => {
@@ -1311,9 +1330,9 @@ setAncestry((previous) => ({
           return next;
         })} />}
       {race && <>
-        <FajiSzakosodasValaszto race={race} subrace={subrace} choices={activeSpecializations}
-          onChange={setRacialSpecializations} weaponJp={creationCosts.specializationJp} stage={stage} />
-        {abilityOptions.length > 0 && <section className="panel creation-panel creation-traits">
+        {creationEditable && <FajiSzakosodasValaszto race={race} subrace={subrace} choices={activeSpecializations}
+          onChange={setRacialSpecializations} weaponJp={creationCosts.specializationJp} stage={stage} />}
+        {creationEditable && abilityOptions.length > 0 && <section className="panel creation-panel creation-traits">
           <h3>Faji képességek</h3>
           <p>{racialRuleNotes[race]}</p>
           <div className="trait-list">{abilityOptions.map(([ability, cost, page, group, note]) => {
@@ -1387,40 +1406,54 @@ setAncestry((previous) => ({
   const creationActions = (
     <div className="skills-actions">
       <button className="save" onClick={checkCharacter}>KARAKTER ELLENŐRZÉSE</button>
-      <button className="save" onClick={saveCharacter}>KARAKTER MENTÉSE</button>
+      <button className="save" onClick={() => {
+        if (selectedCharacter && !characterFieldsChanged &&
+            !Object.keys(creationExtras).length && !Object.keys(creationClarifications).length &&
+            JSON.stringify(creationSkills) === JSON.stringify(creationEditable ? purchasedCreationSkills(creationOriginal) : {})) {
+          alert("Nincs mentendő módosítás.");
+        } else {
+          saveCharacter();
+        }
+      }}>KARAKTER MENTÉSE</button>
     </div>
   );
-  const restorableCharacters = savedCharacters.filter((character) => character.playStatus === "draft");
-  const playingCharacters = savedCharacters.filter((character) => character.playStatus === "playing");
-  const unclassifiedCharacters = savedCharacters.filter((character) => character.playStatus == null);
+  const openingValidation = page === "alapadatok"
+    ? openingError({ race, subrace, gender, age, ancestry, ageLimits: calculatedAgeLimits }) : "";
+  const openingFields = page === "alapadatok" && <>
+    <div className="kn-form-grid">
+      <label>Faj{renderRaceSelector()}</label>
+      {race && renderSubtypeAndGender()}
+      {race && calculatedAgeLimits && <label>Életkor{renderAgeSelector()}</label>}
+    </div>
+    {isHalfBlood && <fieldset className="kn-ancestry">
+      <legend>Származás</legend>
+      {renderAncestryFields()}
+      {ancestryValidation(ancestry).magical && <label className="kn-check">
+        <input type="checkbox" checked={ancestry.magicApproved === true}
+          onChange={(event) => setAncestry((previous) => ({ ...previous, magicApproved: event.target.checked }))} />
+        A Mesélő jóváhagyta a mágikus eredetet
+      </label>}
+    </fieldset>}
+  </>;
 
   return (
     <div className="app">
-      <main className={page === "fomenu" ? "home-screen" : "workspace-screen"}>
+      <main id="kn-start" className={page === "fomenu" || page === "alapadatok" ? "kn-main" : "workspace-screen"}>
         {saveBlocked && <p role="alert">A helyi karaktermentés nem írható felül. A betölthető karaktereken végzett
           módosítások csak az aktuális munkamenetben érhetők el.</p>}
-        {page === "fomenu" ? (
-          <section className="home-content" aria-labelledby="home-title">
-            <h1 id="home-title">Káosz Kalandmester</h1>
-            <nav className="home-actions" aria-label="Főmenü">
-              <button type="button" onClick={() => navigate("alkotas", null)}>Karakteralkotás</button>
-              <button type="button" onClick={() => navigate("visszatoltes", null)}>Karakter visszatöltése</button>
-              <button type="button" onClick={() => navigate("karakterek")}>Karakter betöltése</button>
-            </nav>
-          </section>
-        ) : (
-          <nav className="workspace-nav" aria-label="Visszalépés">
-            <button type="button" onClick={() => navigate("fomenu", null)}>Vissza a főmenübe</button>
-            {page === "karakterlap" && (
-              <button type="button" onClick={() => navigate("karakterek", null)}>Mentett karakterek</button>
-            )}
-          </nav>
-        )}
+        {page === "fomenu" && <MainMenu characters={savedCharacters}
+          onNew={() => navigate("alapadatok", null)} onLoad={enterPlay}
+          onEdit={(character) => navigate("alkotas", character)} onDelete={startDelete} />}
+        {page === "alapadatok" && <CharacterOpening fields={openingFields} error={openingValidation}
+          onApprove={() => navigate("alkotas")} onBack={() => navigate("fomenu", null)} />}
+        {(page === "alkotas" || page === "karakterlap") && <nav className="workspace-nav" aria-label="Visszalépés">
+          <button type="button" onClick={() => navigate("fomenu", null)}>Vissza a főmenübe</button>
+        </nav>}
         {page === "alkotas" && (
         <div className="creation-workspace"><div className="welcome">
           <h2>Karakteralkotás</h2>
           {selectedCharacterId !== null && (
-            <button className="save" onClick={() => navigate("alkotas", null)}>
+            <button className="save" onClick={() => navigate("alapadatok", null)}>
               Új karakter
             </button>
           )}
@@ -1429,7 +1462,7 @@ setAncestry((previous) => ({
 
         {creationEditable && (
           <nav className="workspace-nav" aria-label="A karakteralkotás részei">
-            <button type="button" aria-pressed={creationTab === "details"} onClick={() => openCreationTab("details")}>Karakteradatok</button>
+            <button type="button" aria-pressed={creationTab === "details"} onClick={() => openCreationTab("details")}>Általános</button>
             <button type="button" aria-pressed={creationTab === "skills"} onClick={() => openCreationTab("skills")}>Jártasságok</button>
             <button type="button" aria-pressed={creationTab === "equipment"} onClick={() => openCreationTab("equipment")}>Felszerelés</button>
             <button type="button" aria-pressed={creationTab === "magic"} onClick={() => openCreationTab("magic")}>Mágia</button>
@@ -1447,7 +1480,21 @@ setAncestry((previous) => ({
           : creationEditable && creationTab === "magic"
             ? <><CreationSection key="magic" Editor={Magia} character={creationCharacter}
               onSave={(magic) => setCreationExtras((previous) => ({ ...previous, magic }))} />{creationActions}</>
-          : renderCharacterFields(creationActions)}
+          : <>
+              <div className="kn-sheet-intro" data-race={race}>
+                <Portrait character={creationCharacter} />
+                <div><h2>Általános</h2><p>{[subrace || race, gender, age && `${age} év`].filter(Boolean).join(" · ")}</p>
+                  <button type="button" aria-expanded={showCreationFields} onClick={() => setShowCreationFields((open) => !open)}>
+                    {showCreationFields ? "Karakterlap megtekintése" : "Karakteradatok szerkesztése"}
+                  </button></div>
+              </div>
+              {showCreationFields ? renderCharacterFields(creationActions) : <div className="parchment-page kn-sheet-overview">
+                <KarakterlapElsoOldal character={{
+                  ...selectedCharacter, ...(creationEditable ? creationCharacter : { race, gender, age, ancestry, stats, adjustments, religion }),
+                  name,
+                }} stage={stage} />
+              </div>}
+            </>}
         </div>)}
         {page === "karakterlap" && (
           <Karakterlap key={selectedCharacterId}
@@ -1474,115 +1521,23 @@ setAncestry((previous) => ({
             confirmLeaving={confirmLeaving}
           />
         )}
-        {page === "visszatoltes" && (
-          <section className="panel" aria-labelledby="restore-title">
-            <h2 id="restore-title">Karakter visszatöltése</h2>
-            {restorableCharacters.length === 0 && <p>Nincs visszatölthető karakter.</p>}
-            {restorableCharacters.map((character) => (
-              <div key={character.id} className="attribute">
-                <h3>{character.name}</h3>
-                <p>{character.race} – {character.age} éves</p>
-                <button className="save" type="button" onClick={() => navigate("alkotas", character)}>
-                  Visszatöltés karakteralkotásba
-                </button>
-                <button className="save" type="button" onClick={() => setPlayStatus(character, "playing")}>
-                  Játékba helyezés
-                </button>
-              </div>
-            ))}
-          </section>
-        )}
-      {page === "karakterek" && (
-  <section className="panel">
-    <h2>Karakter betöltése</h2>
-
-    {playingCharacters.length === 0 ? (
-      <p>Nincs játékba került karakter.</p>
-    ) : (
-      playingCharacters.map((character) => (
-        <div key={character.id} className="attribute">
-          <h3>{character.name}</h3>
-          <p>{character.race} – {character.age} éves</p>
-          <button
-            className="save"
-            onClick={() => navigate("karakterlap", character)}
-          >
-            Karakter betöltése
-          </button>
-          <button
-  className="save"
-  onClick={() => startDelete(character)}
->
-  Karakter eltávolítása
-</button>
-        </div>
-      ))
-    )}
-  </section>
-  )}
-{(page === "visszatoltes" || page === "karakterek") && unclassifiedCharacters.length > 0 && (
-  <section className="panel" aria-labelledby="legacy-status-title">
-    <h2 id="legacy-status-title">Régi mentések állapotának megadása</h2>
-    {unclassifiedCharacters.map((character) => (
-      <div key={character.id} className="attribute">
-        <h3>{character.name}</h3>
-        <p>{character.race} – {character.age} éves</p>
-        <button className="save" type="button" onClick={() => setPlayStatus(character, "draft")}>Még nem játszott</button>
-        <button className="save" type="button" onClick={() => setPlayStatus(character, "playing")}>Már játékban volt</button>
-      </div>
-    ))}
-  </section>
-)}
 {deletingCharacter && (
-  <div className="modal-overlay">
-    <section className="modal-panel">
-      {deleteStep === 1 && (
-        <>
-          <h2>Biztosan törlöd?</h2>
-          <p>
-            Biztos törölni akarod {deletingCharacter.name} karaktert?
-          </p>
-          <button className="save" onClick={confirmDelete}>
-            Igen, tovább
-          </button>
-          <button
-            className="save"
-            onClick={() => {
-              setDeletingCharacter(null);
-              setDeleteStep(0);
-            }}
-          >
-            Mégsem
-          </button>
-        </>
-      )}
-
-      {deleteStep === 2 && (
-        <>
-          <h2>Nem gondoltad meg magad?</h2>
-          <p>{deletingCharacter.name} sorsa a te kezedben van.</p>
-          <button className="save" onClick={characterDied}>
-            Meghalt
-          </button>
-          <button className="save" onClick={characterSurvived}>
-            Életben marad
-          </button>
-        </>
-      )}
-    </section>
-  </div>
+  <MenuDialog title={deleteStep === 1 ? "Biztosan törlöd?" : "Végleg törlöd a karaktert?"}
+    onDismiss={() => { setDeletingCharacter(null); setDeleteStep(0); }}>
+    <p>{deletingCharacter.name}</p>
+    {deleteStep === 1 ? <>
+      <button className="save" onClick={confirmDelete}>Igen, tovább</button>
+      <button className="save" onClick={() => { setDeletingCharacter(null); setDeleteStep(0); }}>Mégsem</button>
+    </> : <>
+      <button className="save" onClick={characterDied}>Végleges törlés</button>
+      <button className="save" onClick={characterSurvived}>Életben marad</button>
+    </>}
+  </MenuDialog>
 )}
-
-{farewellMessage && (
-  <div className="modal-overlay">
-    <section className="modal-panel">
-    <h2>Búcsú a kaland végén</h2>
-    <p>{farewellMessage}</p>
-    <button className="save" onClick={() => setFarewellMessage("")}>
-      Bezárás
-    </button>
-  </section>
-</div>)}</main>
+{farewellMessage && <MenuDialog title="Búcsú a kaland végén" onDismiss={() => setFarewellMessage("")}>
+  <p>{farewellMessage}</p>
+  <button className="save" onClick={() => setFarewellMessage("")}>Bezárás</button>
+</MenuDialog>}</main>
    
     </div>
   );

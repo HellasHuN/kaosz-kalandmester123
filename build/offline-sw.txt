@@ -1,0 +1,31 @@
+const scope = self.registration.scope;
+const prefix = `kaosz-offline:${scope}:`;
+const cacheName = `${prefix}__BUILD_VERSION__`;
+const assets = __PRECACHE_FILES__.map((path) => new URL(path, scope).href);
+const assetSet = new Set(assets);
+const index = new URL("index.html", scope).href;
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(cacheName).then((cache) =>
+    cache.addAll(assets.map((url) => new Request(url, { cache: "reload" })))));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(Promise.all([self.clients.claim(), caches.keys().then((names) =>
+    Promise.all(names.filter((name) => name.startsWith(prefix) && name !== cacheName)
+      .map((name) => caches.delete(name))))]));
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+  const isEntry = request.mode === "navigate" &&
+    [new URL(scope).pathname, new URL(index).pathname].includes(new URL(request.url).pathname) &&
+    new URL(request.url).origin === new URL(scope).origin;
+  if (isEntry) {
+    event.respondWith(fetch(request).catch(async () => (await caches.open(cacheName)).match(index)));
+  } else if (assetSet.has(request.url)) {
+    event.respondWith(caches.open(cacheName).then(async (cache) =>
+      (await cache.match(request, { ignoreVary: true })) ?? fetch(request)));
+  }
+});
