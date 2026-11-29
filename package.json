@@ -8,7 +8,10 @@
     "build": "vite build",
     "test": "node --test",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:independent": "vite --config independent/vite.config.js",
+    "build:independent": "vite build --config independent/vite.config.js",
+    "preview:independent": "vite preview --config independent/vite.config.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
