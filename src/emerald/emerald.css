@@ -1,0 +1,56 @@
+:root{font-family:Georgia,"Times New Roman",serif;color:#f6e9c4;background:#0c1710;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 65% 0%,#425c37 0,transparent 34%),radial-gradient(ellipse at 15% 85%,#225d3d 0,transparent 26%),repeating-linear-gradient(118deg,transparent 0 42px,#080d0770 45px 55px,transparent 61px 108px),#101811;background-attachment:fixed}
+main{max-width:1300px;margin:auto;padding:24px 32px 50px}
+h1,h2,h3,p,dl{margin:0}h1{font-size:clamp(2.2rem,5vw,4.3rem);text-shadow:0 4px 8px #060d05;line-height:.98}h2{font-size:clamp(1.65rem,4vw,3.2rem);color:#233823;line-height:1}h3{margin:22px 0 9px}
+button,input,select{font:inherit}
+button,select,input:not([type=checkbox]){border:1px solid #a1854d;border-radius:6px;background:#17251a;color:#fff0c9;padding:10px 13px;min-width:0}
+button{cursor:pointer;box-shadow:inset 0 0 0 2px #8d713743,0 2px 7px #080b06a0}
+button:hover{border-color:#f4d78b}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #80e8ad;outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+button svg, .search svg{vertical-align:middle;margin-right:4px}
+.hero{display:flex;flex-wrap:wrap;align-items:center;gap:16px;min-height:145px;padding:23px;border:3px double #a88b52;border-radius:32px 6px;background:radial-gradient(ellipse at 22% 0%,#365f32,#13251a 63%,#0a120c);box-shadow:0 8px 30px #070e08,inset 0 0 25px #a4883c42}
+.hero p,.spell-title p{font-variant:small-caps;letter-spacing:.13em;color:#cbbc7f;margin-bottom:6px}
+.crest,.medallion,.glyph{display:grid;place-items:center;background:radial-gradient(circle,#3b9663,#12402b 58%,#071a0f);border:3px double #bfa16a;color:#d4ffc0;box-shadow:0 0 18px #53d28b63,inset 0 0 14px #65e4a052}
+.crest{width:78px;height:78px;border-radius:50%}
+.resources{margin-left:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#080f0bc7;border:3px double #a28951;border-radius:20px 5px;padding:6px}
+.resources div{text-align:center;padding:6px 11px;border-right:1px solid #786544}.resources div:last-child{border:0}
+.resources dt{font-size:.88rem}.resources dd{font-size:1.6rem;margin:2px 0 0;color:#c9f7ad}
+nav,.filters{display:flex;align-items:center;gap:10px;margin:13px 0;padding:8px;border:3px double #8f753f;border-radius:8px;background:#0e170eea}
+nav label{margin-left:auto;display:flex;gap:8px;align-items:center}
+.active,.primary{background:radial-gradient(ellipse at center,#317644,#123620 70%)!important;color:#fff9da!important;border-color:#b6e288!important;box-shadow:inset 0 0 0 2px #d2a65480,inset 0 0 17px #6bfb8f42,0 0 12px #68ed7d66}
+.search{display:flex;align-items:center;flex:1;min-width:0}.search input{width:100%}
+.spread{display:grid;grid-template-columns:minmax(210px,30%) minmax(0,1fr);gap:17px;align-items:start}
+aside{display:grid;gap:7px;max-height:615px;overflow:auto;padding:7px;border:3px double #a58b53;background:#0c160edc;border-radius:12px}
+aside button{display:flex;align-items:center;text-align:left;gap:12px;background:linear-gradient(120deg,#c8aa70,#ead5a2 45%,#bfa069);color:#291d0e;font-weight:bold;padding:6px 9px;min-height:62px}
+aside .selected{border-color:#b8fb95;box-shadow:inset 0 0 0 2px #66a86a,0 0 9px #83e68b}
+aside small{display:block;font-weight:normal;margin-top:3px}.glyph{width:41px;aspect-ratio:1;flex:none;border-radius:8px}
+.parchment{position:relative;padding:27px 30px;border:6px double #80623b;border-radius:21px 6px;background:radial-gradient(ellipse at center,#f5e4b9 18%,#e2c68b 82%,#b8925a);box-shadow:inset 0 0 35px #8f66268a,0 8px 28px #040906a0;color:#2a2113;min-width:0}
+.spell-title{display:flex;gap:17px;align-items:center;margin-bottom:17px}.spell-title p{color:#695232;font-size:.9rem}
+.medallion{width:105px;aspect-ratio:1;border-radius:50%;flex:none;outline:1px solid #9a7746;outline-offset:4px}
+.facts div{display:grid;grid-template-columns:minmax(100px,1fr) 2fr;gap:10px;border-bottom:1px solid #93744879;padding:8px 0}
+.facts dt{font-weight:bold}.facts dd{margin:0}
+.actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:19px}.primary{font-weight:bold}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:15px;background:#030a058a;z-index:2}
+.cast{width:min(100%,620px);max-height:94vh;overflow:auto;display:grid;gap:14px}
+.cast label,.log label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cast input[type=number]{width:105px}.dialog-head{display:flex;gap:10px;align-items:center;border-bottom:1px solid #9b7c50;padding-bottom:11px}
+.dialog-head h2{font-size:clamp(1.25rem,4vw,2rem);flex:1}.dialog-head button{padding:3px 10px}
+.cost{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:12px;border:3px double #9b7c50;color:#213b25}
+.cost strong{font-size:1.6rem}.log{margin-top:9px;padding:10px;border:1px solid #967c4b}.log form{margin-top:8px}
+.result{position:relative;margin:16px 0 0 auto;padding:15px 56px 15px 18px;width:fit-content;max-width:100%;border:3px double #acc872;border-radius:13px;background:#193c24;box-shadow:0 0 18px #63b67b80}
+.result.failure{border-color:#d39d72;background:#662c23;box-shadow:0 0 18px #cf57496b}.result button{position:absolute;right:6px;top:6px;padding:3px 9px}
+@media(max-width:720px){
+  main{padding:10px 8px 24px}.hero{padding:14px;gap:10px}.crest{width:49px;height:49px}.crest svg{width:28px}
+  .resources{width:100%;margin:1px 0 0}.resources div{padding:4px 3px}.resources dt{font-size:.72rem}.resources dd{font-size:1.25rem}
+  nav,.filters{flex-wrap:wrap;gap:6px;margin:8px 0;padding:6px}nav button{flex:auto;padding:7px}nav button svg{width:14px}nav label{margin:0;font-size:.9rem}
+  .filters select{max-width:49%;font-size:.9rem}.search{flex-basis:100%;order:2}.spread{grid-template-columns:minmax(0,1fr);gap:10px}
+  aside{max-height:162px;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}aside button{gap:5px;padding:5px;min-height:52px;font-size:.84rem}aside small{font-size:.71rem}.glyph{width:25px}.glyph svg{width:15px}
+  .parchment{padding:14px}.medallion{width:59px}.medallion svg{width:32px}
+  .facts div{grid-template-columns:110px minmax(0,1fr);font-size:.91rem}.dialog-head{gap:6px}.cost{flex-wrap:wrap}
+}
+body{background:linear-gradient(#080f0960,#060b0770),url("./assets/sacred-forest.webp") center / cover fixed,#101811}
+.hero{background:linear-gradient(100deg,#111b0de0,#15231870),url("./assets/sacred-forest.webp") center 29% / cover}
+.spell-effect{line-height:1.43;margin-bottom:13px;padding:11px 0;border-top:1px solid #94744783}
+.result p{margin-top:5px;line-height:1.3}.result{max-width:min(100%,680px)}
+.result{position:fixed;z-index:1;right:max(16px,calc((100vw - 1236px)/2));bottom:16px;width:min(680px,calc(100vw - 32px))}

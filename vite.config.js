@@ -5,4 +5,5 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: './',
   plugins: [react()],
+  build: { rollupOptions: { input: { app: 'index.html', smaragd: 'smaragd.html' } } },
 })
