@@ -1,0 +1,279 @@
+{
+  "sourceCommit": "c3fabefcfce66aece2593372e561d8eaf72251a6",
+  "sourceMapping": "src/teszt/ancestryTheme.js, src/fajiSzabalyok.js, src/szarmazas.js",
+  "verification": "A forrásfájlok és a régi kód szerinti hozzárendelések ellenőrizve; a képek egyenkénti vizuális megfelelése és a szabálykönyv teljes nemi szabályainak újraauditálása nincs igazolva.",
+  "portraitDirectory": "public/ancestry/portraits/",
+  "backgroundDirectory": "public/ancestry/",
+  "races": [
+    {
+      "race": "Elf",
+      "subrace": null,
+      "male": "race-01.webp",
+      "female": "race-02.webp",
+      "neutral": null,
+      "background": "race-1-landscape.webp",
+      "legacyPortrait": "race-1.webp"
+    },
+    {
+      "race": "Ember",
+      "subrace": null,
+      "male": "race-03.webp",
+      "female": "race-04.webp",
+      "neutral": null,
+      "background": "race-2-landscape.webp",
+      "legacyPortrait": "race-2.webp"
+    },
+    {
+      "race": "Gennymanó",
+      "subrace": null,
+      "male": null,
+      "female": null,
+      "neutral": "race-05.webp",
+      "background": "race-3-landscape.webp",
+      "legacyPortrait": "race-3.webp"
+    },
+    {
+      "race": "Gilf",
+      "subrace": null,
+      "male": null,
+      "female": "race-06.webp",
+      "neutral": null,
+      "background": "race-4-landscape.webp",
+      "legacyPortrait": "race-4.webp"
+    },
+    {
+      "race": "Gnóm",
+      "subrace": null,
+      "male": "race-07.webp",
+      "female": "race-08.webp",
+      "neutral": null,
+      "background": "race-5-landscape.webp",
+      "legacyPortrait": "race-5.webp"
+    },
+    {
+      "race": "Gyíklény",
+      "subrace": null,
+      "male": "race-09.webp",
+      "female": "race-10.webp",
+      "neutral": null,
+      "background": "race-6-landscape.webp",
+      "legacyPortrait": "race-6.webp"
+    },
+    {
+      "race": "Manó",
+      "subrace": null,
+      "male": "race-11.webp",
+      "female": "race-12.webp",
+      "neutral": null,
+      "background": "race-7-landscape.webp",
+      "legacyPortrait": "race-7.webp"
+    },
+    {
+      "race": "Ogár",
+      "subrace": null,
+      "male": "race-13.webp",
+      "female": "race-14.webp",
+      "neutral": null,
+      "background": "race-8-landscape.webp",
+      "legacyPortrait": "race-8.webp"
+    },
+    {
+      "race": "Ork",
+      "subrace": null,
+      "male": "race-15.webp",
+      "female": "race-16.webp",
+      "neutral": null,
+      "background": "race-9-landscape.webp",
+      "legacyPortrait": "race-9.webp"
+    },
+    {
+      "race": "Törpe",
+      "subrace": null,
+      "male": "race-17.webp",
+      "female": "race-18.webp",
+      "neutral": null,
+      "background": "race-10-landscape.webp",
+      "legacyPortrait": "race-10.webp"
+    },
+    {
+      "race": "Tündérke",
+      "subrace": null,
+      "male": "race-19.webp",
+      "female": "race-20.webp",
+      "neutral": null,
+      "background": "race-11-landscape.webp",
+      "legacyPortrait": "race-11.webp"
+    },
+    {
+      "race": "Félvér elf",
+      "subrace": null,
+      "male": "race-21.webp",
+      "female": "race-22.webp",
+      "neutral": null,
+      "background": "race-12-landscape.webp",
+      "legacyPortrait": "race-12.webp"
+    },
+    {
+      "race": "Félvér gilf",
+      "subrace": null,
+      "male": "race-23.webp",
+      "female": "race-24.webp",
+      "neutral": null,
+      "background": "race-13-landscape.webp",
+      "legacyPortrait": "race-13.webp"
+    },
+    {
+      "race": "Félvér ogár",
+      "subrace": null,
+      "male": "race-25.webp",
+      "female": "race-26.webp",
+      "neutral": null,
+      "background": "race-14-landscape.webp",
+      "legacyPortrait": "race-14.webp"
+    },
+    {
+      "race": "Félvér ork",
+      "subrace": null,
+      "male": "race-27.webp",
+      "female": "race-28.webp",
+      "neutral": null,
+      "background": "race-15-landscape.webp",
+      "legacyPortrait": "race-15.webp"
+    },
+    {
+      "race": "Szürkemanó",
+      "subrace": null,
+      "male": "race-29.webp",
+      "female": "race-30.webp",
+      "neutral": null,
+      "background": "race-16-landscape.webp",
+      "legacyPortrait": "race-16.webp"
+    },
+    {
+      "race": "Elf",
+      "subrace": "Erdei elf",
+      "male": "variant-01.webp",
+      "female": "variant-02.webp",
+      "neutral": null,
+      "background": "variant-1-landscape.webp",
+      "legacyPortrait": "variant-1.webp"
+    },
+    {
+      "race": "Elf",
+      "subrace": "Bérci könnyűléptű",
+      "male": "variant-03.webp",
+      "female": "variant-04.webp",
+      "neutral": null,
+      "background": "variant-2-landscape.webp",
+      "legacyPortrait": "variant-2.webp"
+    },
+    {
+      "race": "Ork",
+      "subrace": "Hegyi ork",
+      "male": "variant-05.webp",
+      "female": "variant-06.webp",
+      "neutral": null,
+      "background": "variant-3-landscape.webp",
+      "legacyPortrait": "variant-3.webp"
+    },
+    {
+      "race": "Ork",
+      "subrace": "Üregi (dombi) ork",
+      "male": "variant-07.webp",
+      "female": "variant-08.webp",
+      "neutral": null,
+      "background": "variant-4-landscape.webp",
+      "legacyPortrait": "variant-4.webp"
+    },
+    {
+      "race": "Ork",
+      "subrace": "Mocsári ork",
+      "male": "variant-09.webp",
+      "female": "variant-10.webp",
+      "neutral": null,
+      "background": "variant-5-landscape.webp",
+      "legacyPortrait": "variant-5.webp"
+    },
+    {
+      "race": "Manó",
+      "subrace": "Barlangi manó",
+      "male": "variant-11.webp",
+      "female": "variant-12.webp",
+      "neutral": null,
+      "background": "variant-6-landscape.webp",
+      "legacyPortrait": "variant-6.webp"
+    },
+    {
+      "race": "Manó",
+      "subrace": "Vízimanó",
+      "male": "variant-13.webp",
+      "female": "variant-14.webp",
+      "neutral": null,
+      "background": "variant-7-landscape.webp",
+      "legacyPortrait": "variant-7.webp"
+    },
+    {
+      "race": "Tündérke",
+      "subrace": "Tündérke",
+      "male": "variant-15.webp",
+      "female": "variant-16.webp",
+      "neutral": null,
+      "background": "variant-8-landscape.webp",
+      "legacyPortrait": "variant-8.webp"
+    },
+    {
+      "race": "Tündérke",
+      "subrace": "Tündérmanó",
+      "male": "variant-17.webp",
+      "female": "variant-18.webp",
+      "neutral": null,
+      "background": "variant-9-landscape.webp",
+      "legacyPortrait": "variant-9.webp"
+    },
+    {
+      "race": "Gnóm",
+      "subrace": "Átlagos gnóm",
+      "male": "variant-19.webp",
+      "female": "variant-20.webp",
+      "neutral": null,
+      "background": "variant-10-landscape.webp",
+      "legacyPortrait": "variant-10.webp"
+    },
+    {
+      "race": "Gnóm",
+      "subrace": "Fekete gnóm",
+      "male": "variant-21.webp",
+      "female": "variant-22.webp",
+      "neutral": null,
+      "background": "variant-11-landscape.webp",
+      "legacyPortrait": "variant-11.webp"
+    },
+    {
+      "race": "Gnóm",
+      "subrace": "Városi gnóm",
+      "male": "variant-23.webp",
+      "female": "variant-24.webp",
+      "neutral": null,
+      "background": "variant-12-landscape.webp",
+      "legacyPortrait": "variant-12.webp"
+    },
+    {
+      "race": "Gyíklény",
+      "subrace": "Tecath",
+      "male": "variant-25.webp",
+      "female": "variant-26.webp",
+      "neutral": null,
+      "background": "variant-13-landscape.webp",
+      "legacyPortrait": "variant-13.webp"
+    },
+    {
+      "race": "Gyíklény",
+      "subrace": "Scyss",
+      "male": "variant-27.webp",
+      "female": "variant-28.webp",
+      "neutral": null,
+      "background": "variant-14-landscape.webp",
+      "legacyPortrait": "variant-14.webp"
+    }
+  ]
+}
