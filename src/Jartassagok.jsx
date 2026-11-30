@@ -7,7 +7,7 @@ import { cancelTraining, changeDevotionInPlay, committedJp, completeTraining, fi
 import { categories, skillCatalog, skillEntry, skillMatches } from "./jartassagKatalogus.js";
 import { baseSkillName, clarifySpecialization, genericSpecializations, hasWeaponFoundation, racialWeaponTraining, specialization, specializationLearningRank, specializationRefinementOptions, weaponTrainingRestriction } from "./jartassagSzakosodasok.js";
 import { skillRequirement } from "./jpSzamitas.js";
-import { availableMagicEp, magicLimits, readMagic } from "./magiaSzabalyok.js";
+import { readMagic } from "./magiaSzabalyok.js";
 import "./Jartassagok.css";
 import "./inventoryTables.css";
 
@@ -44,6 +44,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
   const [target, setTarget] = useState(null);
   const [method, setMethod] = useState("mentor");
   const [panel, setPanel] = useState("");
+  const catalogOpen = ["catalog", "filter", "devotion"].includes(panel);
   const [trainingOpen, setTrainingOpen] = useState(false);
   const [error, setError] = useState("");
   const rows = skillRows(character);
@@ -66,14 +67,6 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
   const raceRestriction = weaponTrainingRestriction(character, candidate);
   const racialWeapon = racialWeaponTraining(character);
   const magic = readMagic(character);
-  const ep = magicLimits(character);
-  const resources = [
-    ["♨", "Aktív Ep", `${magic.activeEp ?? "—"} / ${ep.activeEp}`],
-    ["◇", "Esszenciapajzs", `${magic.shield ?? "—"} / ${ep.shield}`],
-    ["◎", "Felsz. Ep", ep.release],
-    ["◉", "Szabad Ep", availableMagicEp(character, magic) ?? "—"],
-  ];
-
   function compare(a, b) {
     const levels = (rows[b]?.level ?? 0) - (rows[a]?.level ?? 0);
     return (sort === "level" && levels) || a.localeCompare(b, "hu");
@@ -166,7 +159,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
     const invalid = devotionError(character, level, approved);
     if (invalid) { setError(invalid); return; }
     const current = rows[devotionSkill] ?? blank;
-    if (save(devotionSkill, changeDevotionInPlay(character, current, level, approved))) setPanel("");
+    if (save(devotionSkill, changeDevotionInPlay(character, current, level, approved))) setPanel("catalog");
   }
 
   function toggle(name) {
@@ -218,7 +211,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
 
   return <section className="kaosz-skills" aria-label="Jártasságok">
     <header className="kaosz-crown">
-      <button aria-label="Jártasságkatalógus" onClick={() => toggle("catalog")}>▤</button>
+      <button aria-label="Jártasságkatalógus" aria-expanded={catalogOpen} onClick={() => { setPanel(catalogOpen ? "" : "catalog"); setError(""); }}>▤</button>
       <h1>Jártasságok</h1>
       <button aria-label="Súgó" onClick={() => toggle("help")}>?</button>
     </header>
@@ -232,10 +225,11 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
       </div>)}
       {!selected && error && <p role="alert">{error}</p>}
     </section>}
-    <dl className="kaosz-resources">{resources.map(([icon, label, amount]) =>
-      <div key={label}><span aria-hidden="true">{icon}</span><dt>{label}</dt><dd>{amount}</dd></div>)}</dl>
+    {panel === "help" && <p className="kaosz-inset">A szint kiválasztása előnézet. A Hozzáadás a Kalandmester ellenőrzésével indítja el a képzést és foglalja le a Jp-t. A jártasságszint a képzés jóváhagyásakor változik.</p>}
+    {panel === "other" && <p className="kaosz-inset">Az Egyéb oldal a közös integráció során kapcsolható be.</p>}
 
-    <button className="kaosz-devotion kaosz-active" onClick={() => toggle("devotion")} aria-expanded={panel === "devotion"}>
+    {catalogOpen && <>
+    <button className="kaosz-devotion kaosz-active" onClick={() => { setPanel(panel === "devotion" ? "catalog" : "devotion"); setError(""); }} aria-expanded={panel === "devotion"}>
       <span aria-hidden="true">✵</span><span><strong>Elhivatottság</strong>
         <small>{character.religion || magic.patron || "Istenség vagy papság"} · {rows[devotionSkill]?.level ?? 0}. szint</small>
       </span><span aria-hidden="true">›</span>
@@ -245,9 +239,6 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
       <label><input name="approved" type="checkbox" required /> A Kalandmester jóváhagyta a szintet.</label>
       <button type="submit">Mentés</button>
     </form>}
-    {panel === "help" && <p className="kaosz-inset">A szint kiválasztása előnézet. A Hozzáadás a Kalandmester ellenőrzésével indítja el a képzést és foglalja le a Jp-t. A jártasságszint a képzés jóváhagyásakor változik.</p>}
-    {panel === "other" && <p className="kaosz-inset">Az Egyéb oldal a közös integráció során kapcsolható be.</p>}
-
     <div className="kaosz-categories" aria-label="Jártasságkategóriák">
       {[["", "Összes"], ...Object.entries(categories)].map(([id, label]) =>
         <button key={id} aria-pressed={category === id} onClick={() => { setCategory(id); setPanel("catalog"); }}>{label}</button>)}
@@ -256,7 +247,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
       <label><span aria-hidden="true">⌕</span><input type="search" aria-label="Jártasság keresése" value={query}
         placeholder="Jártasság keresése…" onChange={(event) => { setQuery(event.target.value); setPanel("catalog"); }} /></label>
       <button aria-label="Keresés törlése" onClick={() => setQuery("")}>×</button>
-      <button aria-expanded={panel === "filter"} onClick={() => toggle("filter")}>⏷ Szűrő</button>
+      <button aria-expanded={panel === "filter"} onClick={() => { setPanel(panel === "filter" ? "catalog" : "filter"); setError(""); }}>⏷ Szűrő</button>
       <button aria-pressed={sort === "name"} onClick={() => setSort("name")}>Név ↑</button>
       <button aria-pressed={sort === "level"} onClick={() => setSort("level")}>Szint ↓</button>
     </div>
@@ -275,6 +266,8 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
         </div>)
         : <p>Nincs találat.</p>}
     </div>}
+
+    </>}
 
     <section className="kaosz-learned">
       <header><h2>Elsajátított jártasságok</h2><span>Összesen {learned.length} jártasság</span></header>
