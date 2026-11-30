@@ -80,7 +80,7 @@ export default function AlabastromCodex({ character, form, setForm, renderCastin
         <select aria-label="Ismeret állapota" value={known} onChange={event => { filterKnown(event.target.value); setCasting(false); }}><option value="">Összes varázslat</option><option value="known">Rögzített</option><option value="unknown">Nincs rögzítve</option><option value="available">Elérhető</option></select>
       </div>
       <div className="air-layout">
-        <ul className="air-spells">{visible.map(item => <li key={item.id}><button className="air-paper" type="button" aria-pressed={spell?.id === item.id} onClick={() => { select(item.id); setCasting(false); }}>
+        <ul className="air-spells" aria-label="Varázslatok" tabIndex={0}>{visible.map(item => <li key={item.id}><button className="air-paper" type="button" aria-pressed={spell?.id === item.id} onClick={() => { select(item.id); setCasting(false); }}>
           <SpellArt spell={item} artwork={artwork} /><span>{item.name}<small>{knows(item) ? "Rögzített" : "Nincs rögzítve"}</small></span>
         </button></li>)}</ul>
         {spell ? <div>

@@ -13,6 +13,7 @@ import gear from "./equipment/art/gear.webp";
 import dagger from "./equipment/art/dagger.webp";
 import torch from "./equipment/art/torch.webp";
 import "./equipment/equipment.css";
+import "./inventoryTables.css";
 
 const images = { weapon, armor, shield, gear };
 const symbols = { all: "✥", weapon: "⚔", armor: "◈", shield: "⛨", gear: "◉" };
@@ -112,10 +113,15 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
     setForm(null);
   }
 
-  function rowList(entries, empty) {
-    return entries.length ? <ul className="eq-list">{entries.map(row => {
+  function rowList(entries, empty, label = "Felszereléstételek") {
+    return entries.length ? <div className="parchment-scroll equipment-table" role="region" aria-label={label} tabIndex={0}>
+      <div className="equipment-columns parchment-heading" aria-hidden="true">
+        <span>Tárgy</span><span><span className="table-wide-label">Mennyiség</span><span className="table-narrow-label">Db</span></span><span>Tömeg</span><span>Tulajdonságok</span><span>Állapot</span><span>Megjegyzés</span>
+      </div><ul className="eq-list">{entries.map(row => {
       const item = catalog.get(row.catalogId);
       const weight = unitMass(row);
+      const properties = Object.entries(item?.stats ?? {}).filter(([key]) => key !== "massKg");
+      const [first] = properties;
       return <li key={row.id}>
         <button type="button" className="eq-row-title" onClick={() => openPanel({ type: "item", id: row.id })}>
           <Art kind={item?.kind} itemId={item?.id} />
@@ -124,7 +130,9 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
         </button>
         <span className="eq-quantity">× {row.quantity}</span>
         <span className="eq-row-weight">{massText(weight)}{weight != null && Number(row.quantity) > 1 && <small>{massText(weight * Number(row.quantity))} összesen</small>}</span>
-
+        <span className="eq-row-property">{first ? `${labels[first[0]] ?? first[0]}: ${[].concat(row.values?.[first[0]] ?? first[1]).map(formatStat).join("–")}` : "—"}</span>
+        <span className="eq-row-status">{row.equipped ? "Viselt" : "Hordozott"}</span>
+        <span className="table-note" data-empty={!row.note}>{row.note || "—"}</span>
         {editing && <div className="eq-row-actions">
           <button type="button" aria-label={`Szerkesztés: ${item?.name ?? row.catalogId}`} onClick={() => editRow(row)}>✎</button>
           <button type="button" aria-label={`Eltávolítás: ${item?.name ?? row.catalogId}`} onClick={() => openPanel({ type: "remove", id: row.id })}>⌫</button>
@@ -141,7 +149,7 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
           </dl>
         </details>
       </li>;
-    })}</ul> : <p className="eq-empty">{empty}</p>;
+    })}</ul></div> : <p className="eq-empty">{empty}</p>;
   }
 
   function armorSummary(zone) {
@@ -219,11 +227,11 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
     </section>
     <section className="eq-block">
       <Heading icon="♜" title="Jelenleg viselt felszerelés"><button type="button" onClick={() => openPanel({ type: "armor", zone: "Mellkas" })}>⛨ Testzónák</button></Heading>
-      {rowList(worn, "Nincs megjeleníthető viselt felszerelés.")}
+      {rowList(worn, "Nincs megjeleníthető viselt felszerelés.", "Viselt tárgyak listája")}
     </section>
     <section className="eq-block">
       <Heading icon="▣" title="Hordozott felszerelés"><span>{carried.length} tétel · Össztömeg: {knownMass}</span></Heading>
-      {rowList(carried, "Nincs megjeleníthető hordozott tárgy.")}
+      {rowList(carried, "Nincs megjeleníthető hordozott tárgy.", "Hordozott tárgyak listája")}
       {!editing && character.equipment?.notes && <p className="eq-empty">{character.equipment.notes}</p>}
     </section>
     {onNavigate && <nav className="eq-footer" aria-label="Karakterlap oldalai">

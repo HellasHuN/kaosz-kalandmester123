@@ -320,3 +320,11 @@ body:has(.mw) {
 .mw-edition-quote { display: grid; gap: .3rem; }
 .mw-edition-quote div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .5rem; }
 .mw-edition-quote dd { margin: 0; overflow-wrap: anywhere; }
+
+.mw-catalog-index[data-scroll-catalog="true"] .mw-spells {
+  grid-auto-rows: 3.5rem;
+  max-height: calc(5 * 3.5rem + 16px);
+}
+.mw .mw-spells .mw-row { height: 100%; min-height: 0; padding-block: .2rem; }
+.mw .mw-spells .mw-row-name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.mw-selected-detail { margin-top: .65rem; min-width: 0; }

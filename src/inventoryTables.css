@@ -1,0 +1,89 @@
+.parchment-scroll {
+  --table-border: #97632b;
+  max-height: min(49vh, 29rem);
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-color: #b77e35 #260f0b;
+  border: 4px double #d89b43;
+  border-radius: .55rem;
+  background: url("./assets/pergamen-rostok.png"), #eac38a;
+  color: #2e190d;
+  box-shadow: 0 0 0 2px #24140b, 0 0 12px #bc6b3066;
+  text-shadow: none;
+}
+.parchment-scroll .parchment-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: .38rem .55rem;
+  border-bottom: 2px solid #ce8e37;
+  color: #ffe6a1;
+  background: linear-gradient(#681a10, #350a08);
+  font-weight: bold;
+}
+.skill-table .kaosz-row {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0,.7fr) minmax(0,.9fr) minmax(0,1.15fr);
+  font-size: .9rem;
+  gap: .35rem;
+}
+.test-app .skill-table .kaosz-item > .kaosz-row {
+  width: 100%;
+  min-height: 2rem;
+  padding: .19rem .55rem;
+  background: #ffffff13;
+  color: #2e190d;
+  box-shadow: none;
+  border: 0;
+  border-bottom: 1px solid #97632b75;
+  text-shadow: none;
+}
+.test-app .skill-table .kaosz-item > .kaosz-row:hover,
+.test-app .skill-table .kaosz-item > .kaosz-row[aria-expanded=true] { background: #ffe6ae; color: #2e190d; }
+.skill-table .kaosz-skill-art { width: 1.65rem; height: 1.5rem; min-width: 1.65rem; flex: none; }
+.skill-table .kaosz-row > span { min-width: 0; overflow-wrap: anywhere; }
+.skill-table .kaosz-row > :last-child { text-align: left; }
+.skill-rank, .skill-training { padding: .05rem .3rem; border: 1px solid #a87036; border-radius: .35rem; background: #ffe4a9; }
+.skill-training { background: #e5a53c; }
+.parchment-scroll .table-note { overflow-wrap: anywhere; }
+.skill-table .kaosz-inset { color: #f6e2bc; }
+.table-sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+.equipment-table { --equipment-cols: minmax(0,1.5fr) minmax(0,.6fr) minmax(0,.7fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,1fr); }
+.equipment-table .equipment-columns, .equipment-table .eq-list > li {
+  display: grid;
+  grid-template-columns: var(--equipment-cols);
+  gap: .25rem .45rem;
+  align-items: center;
+}
+.equipment-table .eq-list > li { padding: .16rem .55rem; background: #ffffff16; overflow-wrap: anywhere; }
+.test-app .equipment-table .eq-row-title { color: #2e190d; text-shadow: none; background: transparent; }
+.equipment-table .eq-row-weight small { color: inherit; }
+.equipment-table .eq-row-actions { grid-column: 1 / -1; }
+.equipment-table .eq-row-details dl { padding: .35rem; }
+.equipment-table .eq-row-title .eq-art { width: 1.6rem; height: 1.6rem; }
+.equipment-table .eq-row-title small { display: none; }
+@media (max-width: 600px) {
+  .equipment-table { --equipment-cols: minmax(0,1.7fr) minmax(0,.75fr) minmax(0,.8fr); }
+  .equipment-table .equipment-columns > :nth-child(n+4) { display: none; }
+  .equipment-table .eq-list > li { font-size: .79rem; }
+  .equipment-table .eq-row-property { grid-column: 1; }
+  .equipment-table .eq-row-status { grid-column: 2 / -1; }
+  .equipment-table .table-note { grid-column: 1 / -1; }
+  .skill-table .kaosz-row { grid-template-columns: minmax(0,1fr) 2.9rem minmax(4rem,.42fr); font-size: .8rem; }
+  .skill-table .table-note { grid-column: 1 / -1; padding-left: 1.9rem; }
+  .skill-table .kaosz-row > span:first-child { gap: .25rem; }
+}
+.skill-table .kaosz-item { background: none; border: 0; border-radius: 0; margin: 0; }
+.skill-table .kaosz-item .kaosz-skill-art { width: 1.65rem; }
+.skill-table .kaosz-item .kaosz-inset { margin: .3rem .4rem; }
+.test-app .equipment-table .eq-row-title:hover { color: #2e190d; }
+
+html:has(.skill-table, .equipment-table) { background: #10131b; }
+.equipment-table .eq-row-details summary { color: #47240e; background: #e3b875; box-shadow: none; }
+.equipment-table .eq-row-details summary::after { color: #633511; }
+.test-app .equipment-table button.eq-row-title { min-height: 2rem; box-shadow: none; }
+.table-narrow-label { display: none; }
+@media (max-width: 600px) {
+  .parchment-scroll :is(.table-note-heading, .table-wide-label, .table-note[data-empty="true"]) { display: none; }
+  .table-narrow-label { display: inline; }
+}

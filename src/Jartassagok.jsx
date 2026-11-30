@@ -9,6 +9,7 @@ import { baseSkillName, clarifySpecialization, genericSpecializations, hasWeapon
 import { skillRequirement } from "./jpSzamitas.js";
 import { availableMagicEp, magicLimits, readMagic } from "./magiaSzabalyok.js";
 import "./Jartassagok.css";
+import "./inventoryTables.css";
 
 const blank = { level: 0, prices: [], note: "", training: null };
 const ranks = Array.from({ length: 10 }, (_, index) => index + 1);
@@ -277,21 +278,27 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
 
     <section className="kaosz-learned">
       <header><h2>Elsajátított jártasságok</h2><span>Összesen {learned.length} jártasság</span></header>
-      <div className="kaosz-row kaosz-row-head"><span>Jártasság</span><span>Szint</span><span>Befizetett Jp</span><span /></div>
+      <div className="parchment-scroll skill-table" tabIndex={0} role="region" aria-label="Elsajátított jártasságok listája">
+      <div className="kaosz-row parchment-heading" aria-hidden="true"><span>Jártasság</span><span>Szint</span><span>Fejlesztés</span><span className="table-note-heading">Megjegyzés</span></div>
       {learned.toSorted(compare).map((name) => {
         const item = rows[name];
         const refinements = genericSpecializations.has(name)
           ? specializationRefinementOptions(character, name).filter((key) => !Object.hasOwn(rows, key)) : [];
         const devotionNotice = devotionPrerequisiteMessage(character.skills, name, item.level, character);
+        const next = trainingQuote(character, name, item.level, "mentor");
         const total = item.prices.slice(0, item.level).reduce((sum, price) => sum + (price ?? 0), item.sunk ?? 0);
         return <div key={name} className="kaosz-item">
           <button type="button" className="kaosz-row" aria-expanded={candidate === name && selected?.list === "learned"} onClick={() => choose(name, "learned")}><span><SkillArt name={name} /><span><strong>{name}</strong>
-            <small>{categories[skillEntry(name).category]}</small></span></span>
-            <span>{item.level}. szint</span><span>{item.estimated ? "≈ " : ""}{count.format(total)} Jp</span><span>⌄</span>
+            </span></span>
+            <span><b className="skill-rank">{item.level}</b><span className="table-sr">. szint</span></span>
+            <span>{item.training ? <b className="skill-training">⌛ {item.training.level}. szint</b> : next ? `→ ${next.level}. szint` : "—"}</span>
+            <span className="table-note" data-empty={!item.note}>{item.note || "—"}</span>
           </button>
           {candidate === name && selected?.list === "learned" && <>
           {trainingDetails}
           <div className="kaosz-inset">
+            <p>Befizetett Jp: {item.estimated ? "≈ " : ""}{count.format(total)} Jp</p>
+            {item.note && <p>Megjegyzés: {item.note}</p>}
             {devotionNotice && <p>{devotionNotice}</p>}
             {editing && refinements.length > 0 && <label>Szakosodás pontosítása <select value="" onChange={(event) => refine(name, event.target.value)}>
               <option value="">Válassz szakosodást</option>
@@ -308,6 +315,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
           </div></>}
         </div>;
       })}
+      </div>
       {racialWeapon && <p className="kaosz-inset">{racialWeapon.name} · Faji szakosodás · Támadás {racialWeapon.attack} · Védekezés {racialWeapon.defense}</p>}
       {!learned.length && !racialWeapon && <p className="kaosz-inset">Nincs elsajátított jártasság.</p>}
     </section>

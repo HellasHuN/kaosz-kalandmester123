@@ -276,6 +276,7 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
   const rows = getRows(character, magic, { query, codex, type, known, form, km, testAccess: !creation })
     .sort((a, b) => Number(b.understood) - Number(a.understood));
   const missing = codexStatus(codex) === "missing";
+  const selectedRow = rows.find(({ spell }) => spell.id === selected);
   const limits = magicLimits(character);
 
   function update(action) {
@@ -387,12 +388,14 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
                 <small>{spell.codex} · {row.access.temporary ? "Ismert (TESZT)" : row.understood ? "Ismert" : "Elsajátításra vár"}</small></span></span>
             <span>{spell.difficulty ?? "—"}</span><span>{costLabel(spell.ep)}</span><span aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
           </button>
-          {expanded && !ownView && <SpellCard key={`${spell.id}:${form}`} {...{ row, character, magic, form, km, creation, update }} />}
+
         </li>;
       })}
     </ul>
     </div>
-
+    {selectedRow && <div className="mw-selected-detail">
+      <SpellCard key={`${selectedRow.spell.id}:${form}`} row={selectedRow} {...{ character, magic, form, km, creation, update }} />
+    </div>}
     </div>}
     <details className="mw-history" id="magiaelozmenyek">
       <summary>Mágiaelőzmények ({magic.castingLog.length})</summary>
