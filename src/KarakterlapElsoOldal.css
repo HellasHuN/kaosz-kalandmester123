@@ -334,8 +334,12 @@
 }
 
 .final-general .general-hero {
-  background-image: linear-gradient(#07080edf, transparent 32%, #05080c18 55%, #080706bd),
-    var(--ancestry-background, url("./assets/altalanos-fantasy.webp"));
+  background: linear-gradient(180deg,#07080e9c 0%,transparent 32%,#05080c12 58%,#080706a8 100%),
+    var(--ancestry-background, url("./assets/altalanos-fantasy.webp")) center 42% / cover no-repeat, #101722;
+}
+.final-general .general-portrait {
+  object-fit: contain;
+  object-position: left bottom;
 }
 .final-general :is(.general-stat-parts, .general-resources, .general-health-top) input {
   width: min(100%, 5rem);

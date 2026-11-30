@@ -65,7 +65,7 @@ function Karakterlap({
     4: ["magic-sheet", <MagicWorkshop character={character} onResources={resources => onMagicResources(character, resources)} codex={codex} onCodex={onCodex} km={mode === "gm"} editing={editing}
       onUpdate={onMagicCast ? action => onMagicCast(character.id, action) : undefined} />],
   }[activePage];
-  return <CharacterWorkspace mode={mode}
+  return <CharacterWorkspace mode={mode} character={character}
     className={className} header={header} links={links} actions={actions}>
     {activePage === 4 ? <div className="character-codex">{content}</div> : content}
   </CharacterWorkspace>;

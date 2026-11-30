@@ -87,8 +87,8 @@ export default function KarakterlapElsoOldal({
     ["Név", character.name], ["Faj", character.race], ["Életkor", age], ["Nem", character.gender],
   ];
 
-  return <article className="general-sheet final-general" data-mode={mode} data-unsaved={mode !== "creation" && Boolean(edit?.changed)} aria-labelledby="general-title">
-    <header className="general-hero" style={pageAncestryTheme(identity.race, identity.subrace, identity.gender)}>
+  return <article className="general-sheet final-general" data-mode={mode} data-ancestry-background={Boolean(identity.race)} style={identity.race ? pageAncestryTheme(identity.race, identity.subrace, identity.gender) : undefined} data-unsaved={mode !== "creation" && Boolean(edit?.changed)} aria-labelledby="general-title">
+    <header className="general-hero" style={identity.race ? pageAncestryTheme(identity.race, identity.subrace, identity.gender) : undefined}>
       {identity.race && <img className="general-portrait" src={portraitUrl(identity.race, identity.subrace, identity.gender)} alt="" />}
       <div className="general-top">
         <button className="general-frame general-tool" type="button" onClick={onLibrary} disabled={!onLibrary} aria-label="Mentett karakterek"><Icon>📖</Icon></button>

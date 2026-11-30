@@ -34,10 +34,15 @@ function ancestryAssets(race, subrace) {
   return byVariant.get(`${race}:${subrace}`) ?? byRace.get(race) ?? fallback;
 }
 
+// Resolve public assets against the document, not the bundled CSS/JS directory.
+function ancestryDirectory() {
+  return new URL("ancestry/", new URL(import.meta.env.BASE_URL, document.baseURI)).href;
+}
+
 export function ancestryTheme(race, subrace) {
   const row = ancestryAssets(race, subrace);
   const [accent, shade] = variants[row.subrace] ?? (Object.hasOwn(palette, race) ? palette[race] : palette.Ember);
-  const directory = `${import.meta.env.BASE_URL}ancestry/`;
+  const directory = ancestryDirectory();
   return { "--sheet-accent": accent, "--sheet-shade": shade,
     "--ancestry-portrait": `url("${directory}${row.legacyPortrait}")`,
     "--ancestry-background": `url("${directory}${row.background}")` };
@@ -49,7 +54,7 @@ export function portraitFile(race, subrace, gender) {
 }
 
 export function portraitUrl(race, subrace, gender) {
-  return `${import.meta.env.BASE_URL}ancestry/portraits/${portraitFile(race, subrace, gender)}`;
+  return `${ancestryDirectory()}portraits/${portraitFile(race, subrace, gender)}`;
 }
 
 export function pageAncestryTheme(race, subrace, gender) {

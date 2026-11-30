@@ -310,3 +310,10 @@
 html:has(.general-sheet > .general-navigation) {
   scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
 }
+
+/* The same original ancestry landscape surrounds all four character tabs.
+   Keep the approved panels and individual magical codex artwork intact. */
+.general-sheet[data-ancestry-background="true"] {
+  background: linear-gradient(180deg,#0a11176b,#0a1117c4),
+    var(--ancestry-background) center top / cover no-repeat, var(--stone);
+}

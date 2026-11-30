@@ -96,9 +96,9 @@ function GeneralNavigation({ links, creation = false, label = creation ? "A kara
   </nav>;
 }
 
-export function CharacterWorkspace({ mode, className = "", header, actions, links, children }) {
+export function CharacterWorkspace({ mode, className = "", header, actions, links, children, character }) {
   const creation = mode === "creation";
-  return <article className={`general-sheet ${className}`} data-mode={mode}>
+  return <article className={`general-sheet ${className}`} data-mode={mode} data-ancestry-background={Boolean(character?.race)} style={character?.race ? pageAncestryTheme(character.race, character.subrace, character.gender) : undefined}>
     {creation && header?.actions && <div className="compact-creation-actions">{header.actions}</div>}
     {!creation && header && <div className="compact-sheet-tools" role="group" aria-label="Karakterlap eszközei">
       {header.onLibrary && <button type="button" onClick={header.onLibrary} aria-label="Mentett karakterek"><BookOpen /></button>}

@@ -1730,7 +1730,7 @@ setAncestry((previous) => ({
         {page === "alkotas" && saveFeedback && <p className="campaign-notice" role="status">{saveFeedback}</p>}
         {page === "alkotas" && (
           creationEditable && creationTab !== "details" ?
-            <CharacterWorkspace mode="creation" className="character-creation" header={creationHeader} links={creationLinks}>
+            <CharacterWorkspace mode="creation" className="character-creation" character={creationIdentity} header={creationHeader} links={creationLinks}>
               {creationTab === "skills" ? <Jartassagok character={creationCharacter} creation>
                 {({ catalogOpen }) => <AlkotasiJartassagok catalogOpen={catalogOpen} viewMemory={navigation.viewMemory} character={creationCharacter} budget={creationBudget} costs={creationCosts} grants={creationGrants} racialGrants={racialSkills}
             trainingGrants={trainingGrants} onPackageChange={changeTrainingPackage}
