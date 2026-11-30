@@ -5,9 +5,7 @@ import { useState } from "react";
 import { skillPrices } from "./jpSzamitas.js";
 import { relatedAttribute } from "./jartassagFejlesztes.js";
 import { creationSkillLimit, creationSkillNames, quoteCreationSkill } from "./alkotasiJartassagok.js";
-import { magicLimits } from "./magiaSzabalyok.js";
-import { characterSpeed } from "./gyorsasag.js";
-import { withEffectiveStrength } from "./karakterFoeertekek.js";
+import { skillEntry } from "./jartassagKatalogus.js";
 import KepzesiCsomagValaszto from "./KepzesiCsomagValaszto.jsx";
 import { academicUse, generalTheory, legacyTheoryNames, legacyTheoryRank } from "./teszt/academic.js";
 import AkademikusKodexValaszto from "./AkademikusKodexValaszto.jsx";
@@ -15,7 +13,7 @@ import { artSkillName, genericSpecializations, hasWeaponFoundation, racialWeapon
   specializationLearningRank, specializationRefinementOptions } from "./jartassagSzakosodasok.js";
 import "./Jartassagok.css";
 
-export default function AlkotasiJartassagok({ character, budget, costs, grants, racialGrants, trainingGrants, original, onChange, onClarify, onPackageChange, onAcademicCodex, viewMemory }) {
+export default function AlkotasiJartassagok({ character, budget, costs, grants, racialGrants, trainingGrants, original, onChange, onClarify, onPackageChange, onAcademicCodex, viewMemory, catalogOpen = true }) {
   const [pendingCodex, setPendingCodex] = useState(null);
   const [query, updateQuery] = useState(viewMemory?.creationSkillsQuery ?? "");
   const setQuery = rememberViewValue(viewMemory, "creationSkillsQuery", updateQuery);
@@ -32,10 +30,8 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
     !(character.skills.Művészet && character.race === "Elf" && character.subrace === "Erdei elf" &&
       name === artSkillName(character.racialSpecializations?.artGenre))) : [];
   const remaining = budget == null ? null : budget - costs.total;
-  const { shield, release } = magicLimits(character);
-  const speed = characterSpeed(withEffectiveStrength(character));
 
-  const acquired = Object.entries(character.skills).filter(([name]) => name !== devotionSkill);
+  const acquired = Object.entries(character.skills).filter(([name]) => name !== devotionSkill).sort(([a], [b]) => a.localeCompare(b, "hu"));
   const pendingLevels = pending && levelsFor(pending.name);
   const pendingPrice = pending && quoteCreationSkill(character, budget, pending.name, pending.level, original).cost;
 
@@ -69,11 +65,12 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
 
   return (
     <div className="creation-skills">
-      <section className="skills-reference general-frame" aria-labelledby="creation-skills-title">
-        <h2 id="creation-skills-title">Jártasságok</h2>
+      <section className="skills-reference creation-skills-compact" aria-labelledby="creation-skills-title">
+        <h2 id="creation-skills-title">Jártasságfejlesztés</h2>
         <p className="creation-skill-balance" aria-live="polite">Elkölthető Jp <strong>{remaining ?? "—"}</strong></p>
         {remaining == null && <p>Add meg a karakter életkorát és a hozzá tartozó pontkeretet.</p>}
         {remaining < 0 && <p role="alert">A jártasságok költsége meghaladja az induló Jp-keretet.</p>}
+        {catalogOpen && <div className="kaosz-inset creation-catalog">
         <label htmlFor="creation-skill-search">Új jártasság keresése</label>
         <input id="creation-skill-search" type="search" value={query} disabled={remaining == null}
           onChange={(event) => { setQuery(event.target.value); setMessage(""); }} />
@@ -96,10 +93,12 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
             <button type="button" onClick={() => { setPending(null); setMessage(""); }}>Mégse</button>
           </div>
         </section>}
+        </div>}
         {message && <p role="status">{message}</p>}
-        <div className="skills-reference-scroll">
+        <section className="kaosz-learned"><header><h2>Elsajátított jártasságok</h2><span>Összesen {acquired.length} jártasság</span></header>
+        <div className="skills-reference-scroll parchment-scroll creation-skill-table" role="region" aria-label="Elsajátított jártasságok listája" tabIndex={0}>
           <table role="table">
-            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Jártasság</th><th scope="col" role="columnheader">Szint</th><th scope="col" role="columnheader">Kifizetett Jp</th></tr></thead>
+            <thead role="rowgroup" className="parchment-heading"><tr role="row"><th scope="col" role="columnheader">Jártasság</th><th scope="col" role="columnheader">Szint</th><th scope="col" role="columnheader">Kifizetett Jp</th></tr></thead>
             <tbody role="rowgroup">
               {acquired.map(([name, level]) => {
                 const editable = creationSkillNames.includes(name) && !character.skillTraining?.[name];
@@ -112,7 +111,8 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
                 const refinements = genericSpecializations.has(name) ? specializationRefinementOptions(character, name) : [];
                 return (
                 <tr role="row" key={name}>
-                  <th scope="row" role="rowheader">{name}{scope && <small> ({scope})</small>}
+                  <th scope="row" role="rowheader"><span className="creation-skill-name"><span className="kaosz-skill-art" aria-hidden="true" style={{ backgroundPosition: `${skillEntry(name).tile % 4 * 100 / 3}% ${Math.floor(skillEntry(name).tile / 4) * 100 / 3}%` }} />{name}</span>
+                    <details className="creation-skill-details"><summary>Részletek</summary>{scope && <small> ({scope})</small>}
                     {relatedAttribute(name) && <small>{relatedAttribute(name)}</small>}
                     {legacyTheoryNames.has(name) && <small>Korábbi Mágiaelmélet-rekord</small>}
                     {name === academicUse && <AkademikusKodexValaszto specialization={pendingCodex === null ? character.magic?.academicSpecialization : { codex: pendingCodex }}
@@ -129,6 +129,7 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
                       <option value="">Szakosodás pontosítása</option>
                       {refinements.map((key) => <option key={key}>{key}</option>)}
                     </select>}
+                    </details>
                   </th>
                   <td role="cell" data-label="Szint">{editable ? <><select aria-label={`${name} szintje`} value={level}
                     onChange={(event) => change(name, Number(event.target.value))}>
@@ -145,12 +146,12 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
             </tbody>
           </table>
         </div>
-        <p>Esszenciapajzs maximuma <strong>{shield}</strong> · Felszabadítható Ep <strong>{release}</strong> · Gyorsaság <strong>{speed.value ?? "—"}</strong></p>
-        {remaining != null && <section className="creation-devotion" aria-label="Elhivatottság">
+        </section>
+        {catalogOpen && remaining != null && <section className="creation-devotion" aria-label="Elhivatottság">
           <ElhivatottsagValaszto creation level={character.skills[devotionSkill] ?? 0}
             maximum={creationSkillLimit(character, devotionSkill)} onChange={(level, approved) => change(devotionSkill, level, approved)} />
         </section>}
-        <KepzesiCsomagValaszto character={character} onChange={onPackageChange} />
+        {catalogOpen && <KepzesiCsomagValaszto character={character} onChange={onPackageChange} />}
       </section>
     </div>
   );

@@ -39,6 +39,8 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
   const [possession, setPossession] = useState("all");
   const [sort, setSort] = useState("default");
   const [filters, setFilters] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [expandedRows, setExpandedRows] = useState({});
   const [panel, setPanel] = useState(null);
   const [form, setForm] = useState(() => viewMemory?.equipmentForm ?? null);
   useEffect(() => {
@@ -71,6 +73,11 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
     if (!dialog.current.open) dialog.current.showModal();
   }
 
+  function toggleTools() {
+    if (toolsOpen) { setSearch(""); setKind("all"); setPossession("all"); setFilters(false); }
+    setToolsOpen(!toolsOpen);
+  }
+
   function start() {
     setDraft({ ...character.equipment, notes: character.equipment?.notes ?? "", items: originalRows });
     setError("");
@@ -97,8 +104,8 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
   function editRow(row) {
     setForm({ ...row });
     setError("");
-    dialog.current.close();
-    document.getElementById("eq-editor")?.scrollIntoView({ block: "nearest" });
+    setToolsOpen(true);
+    if (dialog.current?.open) dialog.current.close();
   }
 
   function submitEntry(event) {
@@ -123,7 +130,10 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
       const properties = Object.entries(item?.stats ?? {}).filter(([key]) => key !== "massKg");
       const [first] = properties;
       return <li key={row.id}>
-        <button type="button" className="eq-row-title" onClick={() => openPanel({ type: "item", id: row.id })}>
+        <button type="button" className="eq-row-title" aria-expanded={Boolean(expandedRows[row.id])} onClick={event => {
+          const details = event.currentTarget.closest("li")?.querySelector("details");
+          if (details) details.open = !details.open;
+        }}>
           <Art kind={item?.kind} itemId={item?.id} />
           <span><strong>{item?.name ?? row.catalogId} {row.equipped && <b className="eq-star" aria-label="Viselt">★</b>}</strong>
             <small>{categoryNames[item?.kind] ?? "Régi bejegyzés"}</small></span>
@@ -133,12 +143,13 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
         <span className="eq-row-property">{first ? `${labels[first[0]] ?? first[0]}: ${[].concat(row.values?.[first[0]] ?? first[1]).map(formatStat).join("–")}` : "—"}</span>
         <span className="eq-row-status">{row.equipped ? "Viselt" : "Hordozott"}</span>
         <span className="table-note" data-empty={!row.note}>{row.note || "—"}</span>
-        {editing && <div className="eq-row-actions">
+        <details className="eq-row-details" onToggle={event => { const open = event.currentTarget.open; setExpandedRows(previous => previous[row.id] === open ? previous : { ...previous, [row.id]: open }); }}>
+          <summary>Részletek</summary>
+          <button type="button" onClick={() => openPanel({ type: "item", id: row.id })}>Adatlap és műveletek</button>
+          {editing && <div className="eq-row-actions">
           <button type="button" aria-label={`Szerkesztés: ${item?.name ?? row.catalogId}`} onClick={() => editRow(row)}>✎</button>
           <button type="button" aria-label={`Eltávolítás: ${item?.name ?? row.catalogId}`} onClick={() => openPanel({ type: "remove", id: row.id })}>⌫</button>
         </div>}
-        <details className="eq-row-details">
-          <summary>Részletek</summary>
           {item?.description && <p>{item.description}</p>}
           <dl><div><dt>Ár</dt><dd>{item?.price ?? "—"}</dd></div>
             {row.note && <div><dt>Megjegyzés</dt><dd>{row.note}</dd></div>}
@@ -157,12 +168,13 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
     return info.covered ? [...info.levels, ...(info.unknown ? ["?"] : [])].join(" / ") : "—";
   }
 
-  return <section className="eq-shell" aria-label="Felszerelés kezelése" data-unsaved={editing && (!!form || JSON.stringify(draft.items) !== JSON.stringify(originalRows) || draft.notes !== (character.equipment?.notes ?? ""))}>
+  return <section className="eq-shell eq-compact" aria-label="Felszerelés kezelése" data-unsaved={editing && (!!form || JSON.stringify(draft.items) !== JSON.stringify(originalRows) || draft.notes !== (character.equipment?.notes ?? ""))}>
     <header className="eq-masthead">
-      <button type="button" onClick={() => openPanel({ type: "catalog" })} aria-label="Felszereléskatalógus">◫</button>
+      <button type="button" onClick={toggleTools} aria-expanded={toolsOpen} aria-label="Felszereléskatalógus">◫</button>
       <h1>Felszerelés</h1>
       <button type="button" onClick={() => openPanel({ type: "help" })} aria-label="Súgó">?</button>
     </header>
+    {toolsOpen && <>
     <div className="eq-metrics">
       <button type="button" onClick={() => openPanel({ type: "weight" })}><strong>◉</strong><span>Terhelés<b>{knownMass}</b></span></button>
       <button type="button" onClick={() => openPanel({ type: "armor", zone: "Mellkas" })}><strong>⛨</strong><span>Védelem<b>{covered}/{zones.length} zóna</b></span></button>
@@ -186,7 +198,12 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
       <option value="default">Mentési sorrend</option><option value="name">Név szerint</option>
       <option value="mass">Tömeg szerint</option><option value="quantity">Mennyiség szerint</option>
     </select></label></div>}
-    <section className="eq-block" id="eq-editor">
+    <div className="eq-actions eq-tools-actions"><button type="button" onClick={() => openPanel({ type: "catalog" })}>Felszereléskódex megnyitása</button>
+      {editing && !form && <button type="button" className="eq-red" onClick={() => setForm({ catalogId: "", quantity: 1, values: {}, equipped: false })}>+ Új tárgy</button>}
+      {!editing && !managedEditing && <button type="button" onClick={start}>✎ Szerkesztés indítása</button>}
+    </div>
+    </>}
+    {editing && (toolsOpen || form) && <section className="eq-block" id="eq-editor">
       <Heading icon="✦" title="Felszerelés hozzáadása / szerkesztése"><span>{editing ? (kmMode ? "KM-szerkesztés" : "Szerkesztés") : "Megtekintés"}</span></Heading>
       <div className="eq-edit">
         <Art kind={formItem?.kind ?? "weapon"} itemId={formItem?.id} className="eq-edit-art" />
@@ -215,16 +232,11 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
             <div className="eq-wide eq-actions"><button type="submit" className="eq-red">{form.id == null ? "+ Hozzáadás" : "Alkalmazás"}</button>
               <button type="button" onClick={() => { setForm(null); setError(""); }}>Mégse</button></div>
           </form> : <div className="eq-edit-start">
-            <button type="button" className="eq-red" onClick={() => setForm({ catalogId: "", quantity: 1, values: {}, equipped: false })}>+ Új tárgy</button>
             <label>Készlet megjegyzése <input value={draft.notes} onChange={event => setDraft({ ...draft, notes: event.target.value })} /></label>
           </div>}
         </>}
       </div>
-      {editing && !managedEditing && <div className="eq-save eq-actions">
-        <button type="button" className="eq-red" disabled={!!form} onClick={save}>{creation ? "Alkalmazás a készülő karakterre" : "Készlet mentése"}</button>
-        {!creation && <button type="button" onClick={() => { if (window.confirm("Elveted a felszerelés módosításait?")) cancel(); }}>Szerkesztés elvetése</button>}
-      </div>}
-    </section>
+    </section>}
     <section className="eq-block">
       <Heading icon="♜" title="Jelenleg viselt felszerelés"><button type="button" onClick={() => openPanel({ type: "armor", zone: "Mellkas" })}>⛨ Testzónák</button></Heading>
       {rowList(worn, "Nincs megjeleníthető viselt felszerelés.", "Viselt tárgyak listája")}
@@ -234,6 +246,10 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
       {rowList(carried, "Nincs megjeleníthető hordozott tárgy.", "Hordozott tárgyak listája")}
       {!editing && character.equipment?.notes && <p className="eq-empty">{character.equipment.notes}</p>}
     </section>
+    {editing && !managedEditing && <div className="eq-save eq-actions">
+      <button type="button" className="eq-red" disabled={!!form} onClick={save}>{creation ? "Alkalmazás a készülő karakterre" : "Készlet mentése"}</button>
+      {!creation && <button type="button" onClick={() => { if (window.confirm("Elveted a felszerelés módosításait?")) cancel(); }}>Szerkesztés elvetése</button>}
+    </div>}
     {onNavigate && <nav className="eq-footer" aria-label="Karakterlap oldalai">
       {[["♙", "Általános", 1], ["⚔", "Jártasságok", 2], ["◫", "Mágia", 4], ["▣", "Felszerelés", 3], ["⚙", "Egyéb", null]].map(([icon, title, page]) =>
         <button type="button" key={title} aria-current={page === 3 ? "page" : undefined}

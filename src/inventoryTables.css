@@ -87,3 +87,30 @@ html:has(.skill-table, .equipment-table) { background: #10131b; }
   .parchment-scroll :is(.table-note-heading, .table-wide-label, .table-note[data-empty="true"]) { display: none; }
   .table-narrow-label { display: inline; }
 }
+
+/* Same compact, parchment-based workspace in character creation and play. */
+.eq-shell.eq-compact { max-width: 800px; }
+.eq-compact .eq-tools-actions { margin: .55rem 0; }
+.eq-compact .eq-row-details > button { margin: .25rem 0; }
+.eq-compact .eq-row-details .eq-row-actions { margin: .25rem 0; }
+.character-creation .skills-reference.creation-skills-compact { padding: 0; background: none; border: 0; box-shadow: none; }
+.character-creation .creation-skills-compact > h2 { width: auto; margin: .5rem 0; padding: 0; background: none; text-align: left; font-size: clamp(17px, 3vw, 24px); }
+.creation-skills-compact .creation-skill-balance { margin: .45rem 0; }
+.creation-skills-compact .creation-catalog { margin-block: .5rem; }
+.character-creation .creation-skills-compact .creation-skill-table { overflow: auto; max-height: min(49vh,29rem); border: 4px double #d89b43; border-radius: .55rem; background: url("./assets/pergamen-rostok.png"), #eac38a; color: #2e190d; }
+.character-creation .creation-skill-table table { display: table; width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .9rem; }
+.character-creation .creation-skill-table thead { display: table-header-group; position: sticky; top: 0; width: auto; height: auto; overflow: visible; clip-path: none; z-index: 2; }
+.character-creation .creation-skill-table tbody { display: table-row-group; }
+.character-creation .creation-skill-table tbody tr { display: table-row; background: #ffffff13; border: 0; }
+.character-creation .creation-skill-table :is(th,td):nth-child(n) { display: table-cell; padding: .25rem .4rem; width: auto; min-width: 0; border: 0; border-bottom: 1px solid #97632b75; color: #2e190d; text-align: left; background: transparent; overflow-wrap: anywhere; }
+.character-creation .creation-skill-table thead th { color: #ffe6a1; background: linear-gradient(#681a10,#350a08); }
+.character-creation .creation-skill-table th:first-child { width: 52%; }
+.character-creation .creation-skill-table th:nth-child(2) { width: 21%; }
+.character-creation .creation-skill-table tbody small { display: block; color: #47240e; }
+.character-creation .creation-skill-table .creation-skill-name { display: flex; align-items: center; gap: .35rem; }
+.creation-skill-name .kaosz-skill-art { width: 1.65rem; height: 1.5rem; flex: none; }
+.character-creation .creation-skill-table .creation-skill-details { padding: .2rem 0; border: 0; font-weight: normal; }
+.creation-skill-details summary { cursor: pointer; font-size: .78em; }
+.character-creation .creation-skill-table td select { width: 100%; min-width: 0; min-height: 32px; padding: .15rem; color: #2e190d; background: #ffe4a9; border: 1px solid #a87036; color-scheme: light; }
+.character-creation .creation-skill-table td button { min-width: 0; padding: .15rem .35rem; }
+@media(max-width: 600px) { .character-creation .creation-skill-table table { font-size: .8rem; } .character-creation .creation-skill-table :is(td,th):nth-child(n) { padding: .25rem .2rem; } }

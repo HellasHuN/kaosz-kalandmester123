@@ -63,21 +63,28 @@ async function verify(browser, width, height) {
   }
   await button("Jártasságok", nav).click();
   const skillsList = page.locator(".skill-table");
+  assert.equal(await page.getByRole("searchbox", { name: "Jártasság keresése" }).count(), 0);
   await scrollList(skillsList);
   await screenshot("01-jartassagok", skillsList);
   const skill = skillsList.locator("button.kaosz-row").filter({ hasText: "Atlétika" });
   await skill.click();
   assert.equal(await skill.getAttribute("aria-expanded"), "true");
+  await button("Jártasságkatalógus").click();
   await page.getByRole("searchbox", { name: "Jártasság keresése" }).fill("Úszás");
   await page.locator(".kaosz-catalog button").filter({ hasText: "Úszás" }).first().click();
   assert.ok(await fit());
 
   await button("Felszerelés", nav).click();
   const equipment = page.getByRole("region", { name: "Hordozott tárgyak listája" });
+  assert.equal(await page.getByRole("searchbox", { name: "Felszerelés keresése" }).count(), 0);
+  await button("Felszereléskatalógus").click();
+  await page.getByRole("searchbox", { name: "Felszerelés keresése" }).fill("fáklya");
+  await button("Felszereléskatalógus").click();
+  assert.equal(await page.getByRole("searchbox", { name: "Felszerelés keresése" }).count(), 0);
   await scrollList(equipment);
   await screenshot("02-felszereles", equipment);
   const item = equipment.locator("details").first();
-  await item.locator("summary").click();
+  await equipment.locator("button.eq-row-title").first().click();
   assert.equal(await item.getAttribute("open"), "");
   assert.ok(await fit());
 

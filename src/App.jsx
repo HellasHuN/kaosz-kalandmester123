@@ -1732,13 +1732,13 @@ setAncestry((previous) => ({
           creationEditable && creationTab !== "details" ?
             <CharacterWorkspace mode="creation" className="character-creation" header={creationHeader} links={creationLinks}>
               {creationTab === "skills" ? <Jartassagok character={creationCharacter} creation>
-                <AlkotasiJartassagok viewMemory={navigation.viewMemory} character={creationCharacter} budget={creationBudget} costs={creationCosts} grants={creationGrants} racialGrants={racialSkills}
+                {({ catalogOpen }) => <AlkotasiJartassagok catalogOpen={catalogOpen} viewMemory={navigation.viewMemory} character={creationCharacter} budget={creationBudget} costs={creationCosts} grants={creationGrants} racialGrants={racialSkills}
             trainingGrants={trainingGrants} onPackageChange={changeTrainingPackage}
             original={creationOriginal} onAcademicCodex={(codex) => {
               const academicSpecialization = selectAcademicCodex(creationCharacter.magic?.academicSpecialization, codex);
               if (!validAcademicSpecialization(academicSpecialization)) return;
               setCreationExtras((previous) => ({ ...previous, magic: { ...creationCharacter.magic, academicSpecialization, academicSpecializationApproval: { source: "test", codex } } }));
-            }} onChange={changeCreationSkill} onClarify={clarifyCreationSkill} />
+            }} onChange={changeCreationSkill} onClarify={clarifyCreationSkill} />}
               </Jartassagok>
                 : creationTab === "equipment" ? <Felszereles character={creationCharacter} creation viewMemory={navigation.viewMemory} saveView={navigation.saveView}
                   onSave={(_, equipment) => setCreationExtras(previous => ({ ...previous, equipment }))} />

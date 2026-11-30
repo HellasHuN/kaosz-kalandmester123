@@ -228,7 +228,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
     {panel === "help" && <p className="kaosz-inset">A szint kiválasztása előnézet. A Hozzáadás a Kalandmester ellenőrzésével indítja el a képzést és foglalja le a Jp-t. A jártasságszint a képzés jóváhagyásakor változik.</p>}
     {panel === "other" && <p className="kaosz-inset">Az Egyéb oldal a közös integráció során kapcsolható be.</p>}
 
-    {catalogOpen && <>
+    {!creation && catalogOpen && <>
     <button className="kaosz-devotion kaosz-active" onClick={() => { setPanel(panel === "devotion" ? "catalog" : "devotion"); setError(""); }} aria-expanded={panel === "devotion"}>
       <span aria-hidden="true">✵</span><span><strong>Elhivatottság</strong>
         <small>{character.religion || magic.patron || "Istenség vagy papság"} · {rows[devotionSkill]?.level ?? 0}. szint</small>
@@ -269,7 +269,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
 
     </>}
 
-    <section className="kaosz-learned">
+    {!creation && <section className="kaosz-learned">
       <header><h2>Elsajátított jártasságok</h2><span>Összesen {learned.length} jártasság</span></header>
       <div className="parchment-scroll skill-table" tabIndex={0} role="region" aria-label="Elsajátított jártasságok listája">
       <div className="kaosz-row parchment-heading" aria-hidden="true"><span>Jártasság</span><span>Szint</span><span>Fejlesztés</span><span className="table-note-heading">Megjegyzés</span></div>
@@ -311,8 +311,8 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
       </div>
       {racialWeapon && <p className="kaosz-inset">{racialWeapon.name} · Faji szakosodás · Támadás {racialWeapon.attack} · Védekezés {racialWeapon.defense}</p>}
       {!learned.length && !racialWeapon && <p className="kaosz-inset">Nincs elsajátított jártasság.</p>}
-    </section>
-    {creation && children}
+    </section>}
+    {creation && (typeof children === "function" ? children({ catalogOpen }) : children)}
     {onNavigate && <nav className="kaosz-bottom" aria-label="Karakterlap oldalai">
       {nav.map(([page, icon, label]) => <button key={page} aria-current={page === 2 ? "page" : undefined}
         onClick={() => page === 5 ? toggle("other") : onNavigate(page)}><span aria-hidden="true">{icon}</span>{label}</button>)}
