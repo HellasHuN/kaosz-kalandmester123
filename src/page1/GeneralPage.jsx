@@ -70,7 +70,7 @@ function CharacterInformation({ character, stage, magic, edit }) {
     <h3><UserRound />Karakter adatai</h3>
     <DataList className="general-basics" fields={basics} />
     {edit?.subrace}
-    <details>
+    <details open={Boolean(edit)}>
       <summary>További adatok</summary>
       <div className="general-info-columns">
         <DataList className="general-data" fields={background} />
@@ -106,8 +106,8 @@ export function CharacterWorkspace({ mode, className = "", header, actions, link
         aria-label={header.unread ? `Értesítések · ${header.unread} olvasatlan üzenet` : "Értesítések"}><Bell /></button>}
       {header.onSettings && <button type="button" onClick={header.onSettings} aria-label="Beállítások"><Settings /></button>}
     </div>}
-    {actions}
     {children}
+    {actions}
     {links && <GeneralNavigation links={links} creation={creation} />}
   </article>;
 }

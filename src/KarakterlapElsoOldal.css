@@ -373,8 +373,17 @@
 .trait-selected { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
 .trait-picker { display: grid; gap: .3rem; }
 @media (max-width: 550px) {
-  .final-general .general-stat-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .final-general .general-stat-main { font-size: 1rem; }
-  .final-general .general-stat-parts { font-size: .86rem; }
-  .final-general .general-stat-parts b { display: inline; }
+  .final-general .general-stat-row { grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); gap: 3px; }
+  .final-general .general-stat-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; font-size: clamp(.68rem, 3.1vw, .84rem); }
+  .final-general .general-stat-main strong { overflow-wrap: anywhere; }
+  .final-general .general-stat-medal { width: 1.35rem; height: 1.35rem; }
+  .final-general .general-stat-controls { grid-column: 2 / -1; justify-content: end; }
+  .final-general .general-stat-parts { display: flex; flex-wrap: wrap; font-size: .72rem; }
+  .final-general .general-stat-parts b { display: block; }
+  .final-general .general-stat-transfer { flex-basis: 100%; justify-content: center; }
+}
+.final-general .general-stat-parts {
+  margin: 2px;
+  border: 1px solid #7a593a;
+  border-radius: 4px;
 }

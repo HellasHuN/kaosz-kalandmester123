@@ -1,3 +1,6 @@
+import { airSpellsById } from "../alabastrom/rules.js";
+import IndependentWorkshop from "./independent-ui/IndependentWorkshop.jsx";
+import AlabastromCodex from "../alabastrom/AlabastromCodex.jsx";
 import { useEffect, useRef, useState } from "react";
 import { availableMagicEp, magicLimits, spellAccess } from "../magiaSzabalyok.js";
 import { readMagic } from "../magiaSzabalyok.js";
@@ -83,6 +86,7 @@ function Casting({ character, magic, spell, form, km, update }) {
   const access = spellAccess(character, magic, spell, form, context);
   const requesting = form === "sacred" && access.needsAcquisition && !access.recorded;
   const ep = spell.ep;
+  const air = airSpellsById.get(spell.id)?.input;
   const field = key => ({ value: values[key], onChange: event => setValues({ ...values, [key]: event.target.value }) });
   const confirm = key => ({ checked: values[key], onChange: event => setValues({ ...values, [key]: event.target.checked }) });
 
@@ -104,14 +108,17 @@ function Casting({ character, magic, spell, form, km, update }) {
   return <section className="mw-casting" aria-label="Varázslási panel">
     <h3>{requesting ? "Szakrális kikérés" : "Létrehozási próba"}</h3>
     <div className="mw-parameters">
-      {(ep?.kind === "perUnit" || ep?.kind === "flight") && <label>Mennyiség ({ep.unit ?? "perc"})
-        <input type="number" min="1" max={ep.maxUnits} {...field("units")} /></label>}
+      {(air || ep?.kind === "perUnit" || ep?.kind === "flight") && <label>{air?.label ?? `Mennyiség (${ep.unit ?? "perc"})`}
+        {air?.choices ? <select {...field("units")}><option value="">Válassz</option>
+          {air.choices.map((cost, index) => <option key={cost} value={index + 1}>
+            {index === 0 ? "1 óra" : "3 óra"} · {cost} Ep</option>)}</select>
+          : <input type="number" min="1" max={air?.max ?? ep.maxUnits} {...field("units")} />}</label>}
       {(ep?.kind === "targetVariant" || ep?.kind === "flight") && <label>Célpont
         <select {...field("target")}><option value="">Válassz</option><option value="self">Önmaga</option>
           <option value="other">Másik célpont</option></select></label>}
       {ep?.kind === "flight" && values.target === "other" && <label>Célpont tömege (kg)
         <input type="number" min="1" max="200" {...field("kg")} /></label>}
-      {(ep?.kind === "approvedEp" || (km && ep?.kind === "variable")) && <label>{ep.label}
+      {(ep?.kind === "approvedEp" || (km && ep?.kind === "variable" && !air)) && <label>{ep.label}
         <input aria-label="Befektetett Ep" type="number" min={ep.min ?? 0} max={ep.max} step={ep.step ?? 1} {...field("approvedEp")} /></label>}
       {ep?.kind === "epChoice" && <label>{ep.label}<select {...field("approvedEp")}><option value="">Válassz</option>
         {ep.choices.map(choice => <option key={choice.amount} value={choice.amount}>{choice.label}</option>)}</select></label>}
@@ -186,6 +193,9 @@ function SpellCard({ row, character, magic, form, km, creation, update }) {
 export default function MagicWorkshop({ character, codex = codexOrder[0], onCodex, km = false, editing = false, creation = false, onUpdate, onResources }) {
   const magic = { castingLog: [], ...readMagic(character) };
   const ownView = codex !== codexOrder[0];
+  const airView = codex === "Alabástrom";
+  const independentView = codex === "Kódexfüggetlen";
+  const standaloneView = airView || independentView;
   const [form, setForm] = useState("academic");
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
@@ -216,17 +226,15 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
   const activeRow = ownView ? rows.find(row => row.spell.id === selected) : undefined;
   return <section className="mw" data-codex-view={ownView ? codex : undefined}>
     <header className="mw-title"><h1>Mágia</h1></header>
-    <section className="mw-hero">
+    {!standaloneView && <section className="mw-hero">
       <img src={ownView ? codexArt(codex) ?? book : book} width="160" height="106" alt="" />
-      <div><h2>{forms[form]}</h2><p>Választott kódex <strong>{codex}</strong></p><p>{character.name}</p></div>
+      <div><h2>{ownView ? `${codex} kódex` : forms[form]}</h2><p>Választott kódex <strong>{codex}</strong></p><p>{character.name}</p></div>
       <label>Mágiaút<select value={form} onChange={event => { setForm(event.target.value); changeCodex(codex); }}>
         {Object.entries(forms).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
       </select></label>
-    </section>
-    <CodexStrip codex={codex} onChange={changeCodex} />
-    {ownView && <section className="mw-hero" data-edition={codex}>
-      <img src={codexArt(codex) ?? book} alt="" /><h2>{codex} kódex</h2>
     </section>}
+    <CodexStrip codex={codex} onChange={changeCodex} />
+    {!standaloneView && <>
     <dl className="mw-resources">
       {[["Aktív Ep", magic.activeEp], ["Esszenciapajzs", magic.shield], ["Felszabadítható Ep", limits.release],
         ["Szabad Ep", availableMagicEp(character, magic)]].map(([label, value]) =>
@@ -244,6 +252,7 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
     {filters && <label className="mw-type">Varázslattípus<select value={type} onChange={event => setType(event.target.value)}>
       <option value="">Minden típus</option>{types.map(value => <option key={value}>{value}</option>)}
     </select></label>}
+    </>}
     {(creation || editing) && onResources && <form className="mw-parameters" aria-label="Mágiaerőforrások szerkesztése"
       onSubmit={event => {
         event.preventDefault();
@@ -285,7 +294,15 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
       history.open = true;
       history.scrollIntoView();
     }}>Mágiaelőzmények</button>
-    <div className="mw-catalog-layout">
+    {independentView ? <IndependentWorkshop {...{ character, magic, form, setForm, km, costLabel }} testAccess={!creation}
+      renderCasting={row => <SpellCard key={row.spell.id + form} {...{ row, character, magic, form, km, creation, update }} />} />
+      : airView ? <AlabastromCodex character={character} form={form} setForm={setForm} testAccess={!creation}
+      preview={spell => castPreview(character, magic, catalog.find(item => item.id === spell.id) ?? spell, form, { testAccess: !creation })}
+      renderCasting={(formula, access) => {
+        const spell = catalog.find(item => item.id === formula.id) ?? formula;
+        return <SpellCard key={spell.id + form} row={{ spell, access, understood: access.recorded || access.temporary }}
+          {...{ character, magic, form, km, creation, update }} />;
+      }} /> : <div className="mw-catalog-layout">
     <div className="mw-catalog-index" data-scroll-catalog={!ownView}>
     <div className="mw-columns" aria-hidden="true"><span>Varázslat</span><span>Nehézség</span><span>Ep-igény</span><span /></div>
     {missing ? <p>A kódexhez még nincs ellenőrzött adatmodul.</p> : rows.length === 0 && <p>Nincs megjeleníthető varázslat.</p>}
@@ -309,7 +326,7 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
       {activeRow ? <SpellCard key={activeRow.spell.id + form} row={activeRow} {...{ character, magic, form, km, creation, update }} />
         : <p>Válassz egy varázslatot az adatlap megnyitásához.</p>}
     </article>}
-    </div>
+    </div>}
     <details className="mw-history" id="magiaelozmenyek">
       <summary>Mágiaelőzmények ({magic.castingLog.length})</summary>
       {[...magic.castingLog].reverse().map(record => <article key={record.id}>

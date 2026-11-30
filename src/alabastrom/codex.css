@@ -1,0 +1,103 @@
+.air-codex {
+  --paper: #f1e6ca;
+  --ink: #292116;
+  --silver: #d7e6f8;
+  --gold: #c7a061;
+  --navy: #141e30;
+  box-sizing: border-box;
+  max-width: 1240px;
+  min-height: 100vh;
+  margin: auto;
+  padding: clamp(12px, 3vw, 36px);
+  color: var(--silver);
+  background: radial-gradient(ellipse at 67% 0%, #8cabc4 0, transparent 39%),
+    radial-gradient(ellipse at 9% 58%, #314d63, transparent 56%), #121b29;
+  border: 3px double var(--gold);
+  border-radius: 22px;
+  font-family: Georgia, serif;
+}
+.air-codex *, .air-codex *::before, .air-codex *::after { box-sizing: border-box; }
+.air-codex :is(h1,h2,p,dl) { margin-block: 0 .7rem; }
+.air-codex :is(button,input,select) { font: inherit; }
+.air-codex :where(button,select,input:not([type=checkbox],[type=radio])) {
+  max-width: 100%;
+  min-height: 42px;
+  border-radius: 8px;
+  border: 3px double #bf9d66;
+  background: linear-gradient(160deg, #32455b, #172132 72%);
+  color: #faf1db;
+  padding: .45rem .72rem;
+}
+.air-codex select option { background: #253246; }
+.air-codex button { cursor: pointer; }
+.air-codex button:disabled { cursor: default; opacity: .58; }
+.air-codex :focus-visible { outline: 2px solid #8ab5e8; outline-offset: 3px; }
+.air-mast {
+  display: flex; align-items: center; gap: 1rem; padding: 1rem;
+  color: #fff5dc; text-shadow: 0 3px 5px #111827;
+  border: 3px double #e4ca8b; border-radius: 22px 5px;
+  background: linear-gradient(90deg, #101927 35%, #10192730), url("/magic-alabastrom/legkozpont.webp") right 42% / 58% auto no-repeat, #1a273a;
+}
+.air-mast h1 { font-size: clamp(2rem, 5vw, 4rem); margin-bottom: .1em; }
+.air-mast svg { width: clamp(30px, 7vw, 90px); height: auto; color: #e9f5ff; filter: drop-shadow(0 0 12px #b2d8ff); flex-shrink: 0; }
+.air-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .45rem; margin-top: .65rem; }
+.air-stats div { text-align: center; padding: .5rem; border: 3px double #a88f61; border-radius: 7px; background: #101b29e8; }
+.air-stats dt { font-size: .94rem; }
+.air-stats dd { margin: 0; color: #fff1ce; font: bold 1.45rem Georgia, serif; }
+.air-tabs, .air-filters { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; margin: .85rem 0; }
+.air-tabs button { flex: 1; }
+.air-tabs svg, .air-filters svg { width: 1.1em; vertical-align: middle; }
+.air-filters label { display: flex; align-items: center; gap: .6rem; flex: 1 1 16rem; }
+.air-filters input { width: 100%; }
+.air-layout { display: grid; grid-template-columns: minmax(190px, .75fr) minmax(0, 2fr); gap: 1.15rem; align-items: start; }
+.air-spells { display: grid; list-style: none; gap: .45rem; margin: 0; padding: 0; }
+.air-codex .air-paper {
+  background: radial-gradient(ellipse at 13% 12%, #b6936e42, transparent 36%),
+    radial-gradient(ellipse at 96% 97%, #b6936e75, transparent 43%),
+    repeating-linear-gradient(17deg, #a58a5b0f 0px, transparent 2px, transparent 6px),
+    var(--paper);
+  border: 5px double #9e7746; border-radius: 12px 7px;
+  color: var(--ink); box-shadow: inset 0 0 28px #89602a6b, 0 5px 14px #080f1ac9;
+}
+.air-spells button { width: 100%; display: flex; align-items: center; text-align: left; gap: .65rem; font-size: 1.06rem; font-weight: bold; }
+.air-spells small { display: block; font-weight: normal; }
+.air-art { width: 52px; aspect-ratio: 1; object-fit: cover; border: 2px solid #b99b57; border-radius: 6px; flex-shrink: 0; background: #132037; }
+.air-codex button[aria-pressed=true], .air-codex .air-primary {
+  border-color: #f7f5e8; box-shadow: 0 0 12px #b6dbff, inset 0 0 8px #abd0ef;
+}
+.air-codex .air-primary { background: linear-gradient(#58708e, #25334b 50%, #111a2a); font-weight: bold; }
+.air-details, .air-book { padding: clamp(14px, 3vw, 29px); min-width: 0; overflow-wrap: anywhere; }
+.air-details h2 { font-size: clamp(1.65rem, 4vw, 2.8rem); color: #323d58; border-bottom: 3px double #a7814e; padding-bottom: .3em; }
+.air-portrait { float: left; margin: 0 1.05rem .65rem 0; border: 6px double #9d784e; border-radius: 50%; width: min(32%, 200px); }
+.air-details dl { clear: both; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); margin-top: 1rem; }
+.air-details :is(dt,dd) { border-bottom: 1px solid #a2835665; padding: .42em 0; margin: 0; }
+.air-details dt { font-weight: bold; }
+.air-details button { display: block; margin: 1rem 0 0 auto; padding-inline: 1.3rem; }
+.air-result { margin: 1rem 0; border: 4px double #bfaa70; border-radius: 10px; padding: 1rem; color: #fff9e7; }
+.air-success { background: #254832; }
+.air-failure { background: #592027; }
+.air-pending { background: #55411c; }
+.air-dialog { width: min(550px, calc(100% - 1rem)); padding: 0; border: 0; border-radius: 14px; background: transparent; }
+.air-dialog::backdrop { background: #071123a0; backdrop-filter: blur(2px); }
+.air-dialog form { display: grid; gap: .85rem; padding: clamp(12px, 4vw, 24px); }
+.air-dialog :is(header,footer) { display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
+.air-dialog header { border-bottom: 3px double #a7814e; padding-bottom: .5rem; }
+.air-dialog h2, .air-dialog p { margin: 0; }
+.air-dialog label :is(input:not([type=checkbox],[type=radio]), select) { margin-left: .5em; }
+.air-dialog fieldset { border: 1px solid #9e7746; border-radius: 5px; padding: .45rem .7rem; }
+.air-dialog fieldset label { margin-right: 1.2rem; }
+@media (max-width: 650px) {
+  .air-stats { grid-template-columns: repeat(2, 1fr); }
+  .air-layout { grid-template-columns: minmax(0, 1fr); }
+  .air-spells { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 14.5rem; overflow-y: auto; padding: .4rem; }
+  .air-spells button { min-height: 100%; align-items: center; overflow-wrap: anywhere; padding: .3rem; gap: .35rem; font-size: .93rem; }
+  .air-spells .air-art { width: 36px; }
+}
+.air-character { max-width: 1240px; padding: .6rem .9rem; margin: auto; font-family: Georgia, serif; }
+.air-character label { margin-right: .8rem; }
+.air-character :is(button,select) { margin-block: .2rem; padding: .45em .62em; font: inherit; color: #f6ecd8; background: #26394f; border: 3px double #bf9d66; border-radius: 6px; }
+
+.air-km-toggle { margin-left: .8rem; white-space: nowrap; }
+
+.air-dialog fieldset { display: flex; flex-wrap: wrap; gap: .45rem .8rem; }
+.air-dialog fieldset label { margin: 0; }

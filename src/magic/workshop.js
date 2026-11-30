@@ -1,3 +1,4 @@
+import { airCost, airSpellsById } from "../alabastrom/rules.js";
 import { spells } from "../varazslatAdatok.js";
 import {
   academicMagicTrial, availableMagicEp, finishSacredSpell, recordAcquisition,
@@ -35,6 +36,11 @@ export function getRows(character, magic, { query = "", codex = codexOrder[0], t
 
 function preparedSpell(spell, context) {
   const { km, approvedEp, approvedDifficulty } = context;
+  const air = airSpellsById.get(spell.id);
+  if (spell.ep?.kind === "variable" && air?.input) {
+    const amount = airCost(air, context.units, context.target);
+    return amount == null ? spell : { ...spell, ep: { kind: "fixed", amount } };
+  }
   if (!km || (spell.ep?.kind !== "variable" && Number.isInteger(spell.difficulty))) return spell;
   const ep = spell.ep?.kind === "variable" && Number.isSafeInteger(approvedEp) && approvedEp >= 0
     ? { kind: "fixed", amount: approvedEp } : spell.ep;

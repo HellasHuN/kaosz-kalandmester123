@@ -3,6 +3,7 @@ const path = require("node:path");
 const fs = require("node:fs/promises");
 const { chromium } = require("playwright-core");
 const fixture = require("../public/test-characters.json");
+fixture[0].skills.Birkózás = 5;
 const url = process.env.PREVIEW_URL ?? "http://127.0.0.1:4199/";
 
 async function verify(browser, width, height) {
@@ -65,7 +66,6 @@ async function verify(browser, width, height) {
   assert.equal(await page.getByLabel("Nem", { exact: true }).inputValue(), "Nő");
   await page.goForward();
   assert.equal(await page.getByLabel("Karakter neve").inputValue(), "Új karakterpróba");
-  await page.getByText("További adatok", { exact: true }).click();
   await page.getByLabel("Származási hely", { exact: true }).fill("Kőhíd");
   await page.getByLabel("Származás", { exact: true }).fill("Hegyi család");
   await page.getByText("Előnyök és hátrányok szerkesztése", { exact: true }).click();
@@ -83,11 +83,21 @@ async function verify(browser, width, height) {
   await page.getByRole("navigation", { name: "Alkalmazásnavigáció" }).getByRole("button", { name: "Főmenü" }).click();
   await button("Betöltés").click();
   await page.locator(".final-general").waitFor();
+  const statNames = () => page.locator(".general-stat-main > strong").allTextContents();
+  assert.deepEqual(await statNames(), ["Fizikum", "Rátermettség", "Tudat", "Esszencia", "Érzékelés"]);
   await shot("04-altalanos");
+  const fixed = async nav => {
+    assert.equal(await nav.evaluate(node => getComputedStyle(node).position), "fixed");
+    assert.ok(await nav.evaluate(node => Math.abs(node.getBoundingClientRect().bottom - innerHeight) < 2));
+  };
   const navigation = page.getByRole("navigation", { name: "Karakterlap oldalai" });
+  await fixed(navigation);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await fixed(navigation);
   await button("Jártasságok", navigation).click();
   await page.locator(".kaosz-crown h1").waitFor();
   assert.equal(await page.locator(".general-hero").count(), 0);
+  await page.getByRole("heading", { name: "Jártasságfejlesztés" }).waitFor();
   await shot("05-jartassagok");
   await button("Szerkesztés").click();
   await page.getByLabel("Jártasság keresése").fill("Úszás");
@@ -98,8 +108,42 @@ async function verify(browser, width, height) {
   const roster = () => page.evaluate(() => JSON.parse(localStorage.getItem("kaosz-karakterek")));
   assert.equal((await roster())[0].skills.Úszás, 1);
   assert.ok((await roster())[0].jp < 6000);
+  await button("Szerkesztés").click();
+  const learned = page.locator(".kaosz-item").filter({ hasText: "Úszás" });
+  await learned.locator(".kaosz-row").click();
+  await learned.getByRole("heading", { name: "Úszás · 1. szint" }).waitFor();
+  assert.equal(await learned.getByRole("button", { name: /Hozzáadás/ }).isEnabled(), true);
+  const wrestling = page.locator(".kaosz-item").filter({ hasText: "Birkózás" });
+  await wrestling.locator(".kaosz-row").click();
+  await wrestling.getByRole("heading", { name: "Birkózás · 5. szint" }).waitFor();
+  assert.equal(await wrestling.getByRole("button", { name: "6", exact: true }).getAttribute("aria-pressed"), "true");
+  await wrestling.getByRole("button", { name: /Hozzáadás/ }).click();
+  await wrestling.getByLabel("A mentor jártasságszintje").fill("8");
+  await wrestling.getByRole("checkbox").check();
+  const beforeTraining = (await roster())[0].jp;
+  await wrestling.getByRole("button", { name: "Képzés indítása" }).click();
+  const training = (await roster())[0].skillTraining.Birkózás;
+  assert.equal(training.level, 6);
+  assert.equal((await roster())[0].jp, beforeTraining - training.cost);
+  assert.equal((await roster())[0].skills.Birkózás, 5);
+  await shot("05b-jartassagfejlesztes");
+  await page.reload();
+  const pending = page.getByRole("region", { name: "Jártasságfejlesztés" });
+  await pending.getByText(/Birkózás · 6. szint · Jóváhagyásra vár/).waitFor();
+  await pending.getByRole("button", { name: "KM-jóváhagyás" }).click();
+  assert.equal((await roster())[0].skills.Birkózás, 6);
+  assert.equal((await roster())[0].jp, beforeTraining - training.cost);
+  await button("Véglegesítés").click();
   await button("Felszerelés", navigation).click();
   await page.getByRole("region", { name: "Felszerelés kezelése" }).waitFor();
+  if (width === 390) {
+    const positions = await page.locator(".eq-metrics > *").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+    assert.equal(new Set(positions).size, 4);
+  }
+  await button("⛨ Testzónák").click();
+  assert.equal(await page.locator(".eq-figure").count(), 0);
+  await page.getByRole("button", { name: /Mellkas ·/ }).waitFor();
+  await page.keyboard.press("Escape");
   await shot("06-felszereles");
   await button("Szerkesztés").click();
   await button("+ Új tárgy").click();
@@ -118,7 +162,7 @@ async function verify(browser, width, height) {
   const names = ["Kódexfüggetlen", "Skarlát", "Azúr", "Alabástrom", "Gránit", "Smaragd", "Fekete", "Ezüst", "Kígyókő", "Arany"];
   for (const [index, name] of names.entries()) {
     await button(name, codices).click();
-    await page.getByRole("heading", { name: `${name} kódex`, exact: true }).waitFor();
+    await page.getByRole("heading", { name: name === "Kódexfüggetlen" ? "Kódexfüggetlen mágia" : `${name} kódex`, exact: true }).waitFor();
     await shot(`08-kodex-${index + 1}-${name}`);
   }
   await page.reload();
@@ -145,6 +189,14 @@ async function verify(browser, width, height) {
   await shot("10-magiaelozmenyek");
   await button("Általános", navigation).click();
   await button("Szerkesztés").click();
+  const fields = { Hajszín: "Fekete", Szemszín: "Zöld", Magasság: "181", Testsúly: "77", Hivatás: "Vándor", "Származási hely": "Cherubion" };
+  for (const [label, value] of Object.entries(fields)) await page.getByLabel(label, { exact: true }).fill(value);
+  await button("Véglegesítés").click();
+  await page.reload();
+  assert.equal((await roster())[0].profile.heightCm, "181");
+  assert.equal((await roster())[0].profile.profession, "Vándor");
+  await page.getByText("181 cm", { exact: true }).waitFor();
+  await button("Szerkesztés").click();
   await page.getByLabel("Karakter neve").fill("Arel · Átírási próba");
   await page.reload();
   assert.equal(await page.getByLabel("Karakter neve").inputValue(), "Arel · Átírási próba");
@@ -170,6 +222,18 @@ async function verify(browser, width, height) {
   assert.equal((await read()).activeEp, afterSuccess - 2);
   assert.equal(await button("KM elbírálás rögzítése").count(), 0);
   await shot("11-km-elbiralas");
+  await button("Alabástrom", codices).click();
+  await page.getByLabel("Név szerinti keresés").fill("A lélegző erdő fuvallata");
+  await button("Elvarázsol").click();
+  await page.getByRole("button", { name: /Varázslás/ }).click();
+  await page.getByLabel("Hatóidő percben").fill("3");
+  await page.getByLabel(/feltételeket és komponenseket/).check();
+  await page.getByLabel("Kézi k100").fill("1");
+  const beforeAir = (await read()).activeEp;
+  await button("Kézi dobás rögzítése").click();
+  await page.getByRole("region", { name: "Varázslási panel" }).getByText(/24 Ep elszámolva/).waitFor();
+  assert.equal((await read()).activeEp, beforeAir - 24);
+  await shot("12-alabastrom-varazslas");
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   await context.close();
@@ -180,7 +244,7 @@ async function verify(browser, width, height) {
   try {
     for (const [width, height] of [[390, 844], [1440, 900]]) {
       await verify(browser, width, height);
-      console.log(`TESZT 1.1 és offline hálózati ellenőrzés PASS ${width}×${height}`);
+      console.log(`TESZT 1.2 és offline hálózati ellenőrzés PASS ${width}×${height}`);
     }
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

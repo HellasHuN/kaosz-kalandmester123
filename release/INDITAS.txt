@@ -1,4 +1,4 @@
-KÁOSZ – TESZT 1.1
+KÁOSZ – TESZT 1.2
 
 1. Bontsd ki a teljes ZIP-et egy helyi mappába.
 2. Windows 11 alatt futtasd a KAOsz-TESZT.exe fájlt. A program megnyitja

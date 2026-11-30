@@ -1,12 +1,13 @@
 export const profileFields = [
   ["birthplace", "Származási hely"], ["origin", "Származás"], ["heightCm", "Magasság", "cm"], ["weightKg", "Testsúly", "kg"],
-  ["hairColor", "Hajszín"], ["eyeColor", "Szemszín"], ["socialStatus", "Társadalmi helyzet"],
+  ["profession", "Hivatás"], ["hairColor", "Hajszín"], ["eyeColor", "Szemszín"], ["socialStatus", "Társadalmi helyzet"],
   ["distinguishingMarks", "Különleges jegyek"],
 ];
 
 export function readProfile(character) {
   return Object.fromEntries(profileFields.map(([key]) => {
-    const value = character?.profile?.[key] ?? character?.[key];
+    const legacy = key === "profession" ? character?.occupation ?? character?.hivatas : undefined;
+    const value = character?.profile?.[key] ?? character?.[key] ?? legacy;
     return [key, typeof value === "string" || Number.isFinite(value) ? String(value) : ""];
   }));
 }

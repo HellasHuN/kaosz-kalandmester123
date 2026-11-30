@@ -1,3 +1,4 @@
+import { readProfile } from "./characterProfile.js";
 import { useRef } from "react";
 import { pageAncestryTheme, portraitUrl } from "./teszt/ancestryTheme.js";
 import { maxHealth, woundLevel } from "./eletero";
@@ -11,16 +12,17 @@ const profileFields = [
   ["religion", "Vallás", "✛"],
   ["socialStatus", "Társadalmi helyzet", "⚑"],
   ["origin", "Származás", "❦"],
-  ["height", "Magasság", "↕", "cm"],
-  ["weight", "Testsúly", "♟", "kg"],
+  ["heightCm", "Magasság", "↕", "cm"],
+  ["weightKg", "Testsúly", "♟", "kg"],
+  ["profession", "Hivatás", "⚒"],
   ["hairColor", "Hajszín", "♛"],
   ["eyeColor", "Szemszín", "◉"],
   ["distinguishingMarks", "Különleges jegyek", "⫽"],
 ];
 
 const statRows = [
-  [1, "💪", "➶", "◎", "ember"],
-  [0, "☄", "✊", "⛨", "green"],
+  [0, "💪", "✊", "⛨", "green"],
+  [1, "☄", "➶", "◎", "ember"],
   [2, "🧠", "📖", "♧", "blue"],
   [3, "♨", "✷", "⛨", "purple"],
   [4, "◉", "◉", "⟐", "amber"],
@@ -79,7 +81,7 @@ export default function KarakterlapElsoOldal({
   const bonuses = skillAttributeBonuses(stats);
   const age = character.age ? `${character.age} év` : "";
   const origin = character.ancestry?.parents?.map((parent) => parent?.race).filter(Boolean).join(" / ");
-  const profile = character.profile ?? {};
+  const profile = readProfile(character);
   const genderIcon = { Férfi: "♂", Nő: "♀" }[character.gender] ?? "◈";
   const primary = [
     ["Név", character.name], ["Faj", character.race], ["Életkor", age], ["Nem", character.gender],
@@ -177,10 +179,11 @@ export default function KarakterlapElsoOldal({
       <TraitList title="Hátrányok" items={character.disadvantages ?? []} values={character.traitValues} icon="☠" tone="negative" />
     </div>
 
-    {edit?.jp}{extra}{actions}{links}
+    {edit?.jp}{extra}
     {character.overrideLog?.length > 0 && <details className="general-frame"><summary>KM-felülírások</summary>
       <ol>{character.overrideLog.map((entry, index) => <li key={index}>{entry.field} · {entry.before ?? "—"} → {entry.after ?? "—"} · {entry.reason}</li>)}</ol>
     </details>}
+    {actions}{links}
     <dialog ref={dialog} className="general-frame general-menu" aria-labelledby="general-menu-title">
       <h2 id="general-menu-title">Karakterlap menü</h2>
       <button className="general-frame" type="button" disabled={!onHome} onClick={onHome}>Beállítások</button>

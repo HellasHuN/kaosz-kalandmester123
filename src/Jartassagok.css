@@ -197,3 +197,10 @@
   .kaosz-ranks { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .test-app .kaosz-ranks button { min-width: 0; }
 }
+
+.kaosz-skills .kaosz-item > .kaosz-row,
+.kaosz-skills .kaosz-search-item > button { width: 100%; text-align: start; }
+.kaosz-skills .kaosz-item > .kaosz-row { background: transparent; border: 0; }
+.kaosz-skills .kaosz-catalog:has([aria-expanded="true"]) { max-height: none; }
+.kaosz-training-summary { margin-block: .5rem; }
+.kaosz-training-summary p { margin-block: .3rem; }

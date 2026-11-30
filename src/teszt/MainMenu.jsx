@@ -1,3 +1,4 @@
+import { readProfile } from "../characterProfile.js";
 import { rememberViewValue } from "./useApplicationNavigation.js";
 import { useState } from "react";
 import { Bell, BookOpen, Compass, Feather, HeartPulse, Hourglass, Info, MessageCircle,
@@ -22,12 +23,13 @@ function CharacterPreview({ character, onLoad, onEdit, onDelete }) {
   const limits = magicLimits(character);
   const parents = character.ancestry?.parents?.map(parent => parent?.race).filter(Boolean) ?? [];
   const origin = (parents.length ? parents : [character.parent1, character.parent2].filter(Boolean)).join(" / ");
+  const profile = readProfile(character);
   const facts = [
-    ["Hivatás", textField(character.profession) || textField(character.occupation)],
-    ["Társadalmi helyzet", textField(character.socialStatus)],
+    ["Hivatás", textField(profile.profession)],
+    ["Társadalmi helyzet", profile.socialStatus],
     ["Vallás", character.religion || magic.patron],
-    ["Származási hely", textField(character.birthplace) || textField(character.origin)],
-    ["Származás", origin],
+    ["Származási hely", profile.birthplace || (character.profile?.birthplace == null ? textField(character.origin) : "")],
+    ["Származás", profile.origin || origin],
   ];
   const classified = character.playStatus === "playing" || character.playStatus === "draft";
   return <section className="menu-frame menu-preview" aria-labelledby="menu-character-title" style={pageAncestryTheme(character.race, character.subrace, character.gender)}>
@@ -113,7 +115,7 @@ export default function MainMenu({ characters, adventure, viewMemory, onNew, onL
                 <span className="menu-card-copy">
                   <strong>{character.name}</strong>
                   <span>{[identity(character), age(character)].filter(Boolean).join(" · ") || unknown}</span>
-                  <small>{textField(character.profession) || textField(character.occupation) || status(character)}</small>
+                  <small>{textField(readProfile(character).profession) || status(character)}</small>
                 </span>
                 <Star aria-hidden="true" className="menu-star" fill={active ? "currentColor" : "none"} />
               </button>

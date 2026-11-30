@@ -39,15 +39,16 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
   const [category, setCategory] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("name");
-  const [selected, select] = useState("");
+  const [selected, select] = useState(null);
   const [target, setTarget] = useState(null);
   const [method, setMethod] = useState("mentor");
   const [panel, setPanel] = useState("");
+  const [trainingOpen, setTrainingOpen] = useState(false);
   const [error, setError] = useState("");
   const rows = skillRows(character);
   const learned = Object.keys(rows).filter((name) => rows[name].level > 0 && name !== devotionSkill);
   const pending = Object.keys(rows).filter((name) => rows[name].training);
-  const candidate = selected || learned[0] || skillCatalog[0];
+  const candidate = selected?.name ?? skillCatalog[0];
   const row = rows[candidate] ?? blank;
   const entry = skillEntry(candidate);
   const rank = specializationLearningRank(candidate, row.level, character);
@@ -81,12 +82,13 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
     (!category || skillEntry(name).category === category) && skillMatches(name, query) &&
     (filter === "all" || (filter === "learned") === Boolean(rows[name]?.level))).sort(compare);
 
-  function choose(name) {
-    select(name);
+  function choose(name, list) {
+    select(selected?.name === name && selected.list === list ? null : { name, list });
+    setTrainingOpen(false);
     setMethod("mentor");
     setTarget(null);
     setError("");
-    setPanel("");
+    setPanel(list === "catalog" ? "catalog" : "");
   }
 
   function save(name, next, original = character) {
@@ -109,7 +111,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
   function refine(name, next) {
     if (!next || Object.hasOwn(rows, next)) return;
     const original = clarifySpecialization(character, name, next);
-    if (original && save(next, skillRows(original)[next], original) && candidate === name) choose(next);
+    if (original && save(next, skillRows(original)[next], original) && candidate === name) choose(next, selected.list);
   }
 
   function start(event) {
@@ -121,7 +123,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
       (!Number.isInteger(mentor) || mentor < quote.mentorLevel || mentor > 10))) return;
     if (save(candidate, { ...row, training: {
       ...quote, method: option, ...(option === "mentor" && { mentor }),
-    } })) setPanel("");
+    } })) setTrainingOpen(false);
   }
 
   function approveImmediate() {
@@ -129,7 +131,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
     const next = completeTraining({ ...row, training: { ...quote, method: option, mentor: quote.mentorLevel } }, candidate);
     if (next.level !== quote.level) return;
     const skillApprovals = { ...character.skillApprovals, [candidate]: { source: "test", level: next.level } };
-    if (save(candidate, next, { ...character, skillApprovals })) setPanel("");
+    if (save(candidate, next, { ...character, skillApprovals })) setTrainingOpen(false);
   }
 
   function overrideRank(event) {
@@ -171,12 +173,64 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
     setError("");
   }
 
+  const trainingDetails = selected && (
+      <div className="kaosz-inset">
+        <div className="kaosz-skill-title"><SkillArt name={candidate} /><div>
+          <h3>{candidate} · {row.level}. szint</h3><span className="kaosz-tag">{categories[entry.category] ?? "Mentett jártasság"}</span>
+          {entry.description && <p>{entry.description}</p>}
+          <a className="kaosz-source" href="https://www.fantasycentrum.hu/old/CHERUBION/kaosz_szerepjatek.pdf#page=98" target="_blank" rel="noreferrer">Alapkönyvi leírás</a>
+          {skillRequirement(candidate) && <small>Kapcsolódó főérték · {skillRequirement(candidate)[0]}</small>}
+        </div></div>
+        <p>Választott szint <strong>{targetLevel || "—"}</strong></p>
+        <div className="kaosz-ranks" aria-label="Jártasságszint">
+          {ranks.map((level) => <button key={level} type="button" aria-pressed={level === targetLevel}
+            disabled={level !== quote?.level || Boolean(row.training) || Boolean(prerequisite)}
+            onClick={() => setTarget(level)}>{level}</button>)}
+        </div>
+        <div className="kaosz-cost" aria-live="polite"><span>◈ Jp-költség <strong>{quote ? count.format(quote.cost) + " Jp" : "—"}</strong></span>
+          <span>Aktuális Jp-egyenleg <strong>{count.format(balance)} Jp</strong></span></div>
+        {(requirements.length > 0 || alternatives.length > 0 || raceRestriction) && <div className="kaosz-requirements">
+          {requirements.length > 0 && <p>Előfeltételek · {requirements.join(", ")}</p>}
+          {alternatives.length > 0 && <p>Választható előfeltétel · {alternatives.join(" / ")}</p>}
+          {raceRestriction && <p>{raceRestriction}</p>}
+        </div>}
+        {prerequisite && <p role="status">{prerequisite}</p>}
+        {row.training ? <p>Folyamatban · {row.training.level}. szint</p>
+          : <button className="kaosz-add kaosz-active" disabled={!editing || !quote || Boolean(prerequisite) || quote.cost > balance}
+            onClick={() => setTrainingOpen(!trainingOpen)}>＋ Hozzáadás</button>}
+        {quote && <label className="kaosz-method">Tanulás módja <select value={option} onChange={(event) => { setMethod(event.target.value); setTarget(null); }}>
+          {availableMethods.map((key) => <option key={key} value={key}>{methods[key]}</option>)}
+        </select></label>}
+        {editing && kmMode && <form className="kaosz-form" onSubmit={overrideRank}><label>KM-szint<input key={candidate} name="rank" type="number" min="0" step="1" required defaultValue={row.level} /></label><button type="submit">Szint felülírása</button></form>}
+        {editing && trainingOpen && quote && <form className="kaosz-form" onSubmit={start}>
+          {option === "mentor" && <label>A mentor jártasságszintje<input name="mentor" type="number" min={quote.mentorLevel} max="10" required /></label>}
+          <label><input name="verified" type="checkbox" required /> A Kalandmester ellenőrizte a tanulás feltételeit.</label>
+          <button type="submit">Képzés indítása</button>
+          <button type="button" onClick={approveImmediate}>KM jóváhagyása (TESZT)</button>
+        </form>}
+        {error && <p className="kaosz-notice" role="alert">{error}</p>}
+        <p className="kaosz-notice">{row.training ? "A foglalt Jp elszámolása a képzés jóváhagyásakor zárul." :
+          !quote ? "Ehhez a jártassághoz nincs elérhető új szint." :
+          quote.cost > balance ? "A fejlesztéshez nincs elég Jp." : "A jártasság a képzés jóváhagyásakor kerül az elsajátítottak közé."}</p>
+      </div>
+  );
+
   return <section className="kaosz-skills" aria-label="Jártasságok">
     <header className="kaosz-crown">
       <button aria-label="Jártasságkatalógus" onClick={() => toggle("catalog")}>▤</button>
       <h1>Jártasságok</h1>
       <button aria-label="Súgó" onClick={() => toggle("help")}>?</button>
     </header>
+    {!creation && <section className="kaosz-inset kaosz-training-summary" aria-label="Jártasságfejlesztés">
+      <h2>Jártasságfejlesztés</h2>
+      <p>Aktuális Jp-egyenleg <strong>{count.format(balance)} Jp</strong></p>
+      {!pending.length && <p>Nincs folyamatban lévő képzés.</p>}
+      {pending.map((name) => <div className="kaosz-pending" key={name}><strong>{name} · {rows[name].training.level}. szint · Jóváhagyásra vár</strong>
+        <button disabled={!editing} onClick={() => approve(name)}>KM-jóváhagyás</button>
+        <button disabled={!editing} onClick={() => save(name, cancelTraining(rows[name]))}>Visszavonás</button>
+      </div>)}
+      {!selected && error && <p role="alert">{error}</p>}
+    </section>}
     <dl className="kaosz-resources">{resources.map(([icon, label, amount]) =>
       <div key={label}><span aria-hidden="true">{icon}</span><dt>{label}</dt><dd>{amount}</dd></div>)}</dl>
 
@@ -212,52 +266,14 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
     </label>}
     {panel === "catalog" && <div className="kaosz-inset kaosz-catalog" aria-label="Keresési találatok">
       {results.length ? results.map((name) =>
-        <button key={name} onClick={() => choose(name)}>{name}{rows[name]?.level ? ` · ${rows[name].level}. szint` : ""}</button>)
+        <div className="kaosz-search-item" key={name}>
+          <button aria-expanded={candidate === name && selected?.list === "catalog"} onClick={() => choose(name, "catalog")}>
+            {name}{rows[name]?.level ? ` · ${rows[name].level}. szint` : ""}
+          </button>
+          {candidate === name && selected?.list === "catalog" && trainingDetails}
+        </div>)
         : <p>Nincs találat.</p>}
     </div>}
-
-    <details className="kaosz-candidate" open>
-      <summary>Kiválasztott jártasság <strong>{candidate}</strong> <small>({row.level ? `${row.level}. szint` : "még nincs elsajátítva"})</small></summary>
-      <div className="kaosz-inset">
-        <div className="kaosz-skill-title"><SkillArt name={candidate} /><div>
-          <h3>{candidate}</h3><span className="kaosz-tag">{categories[entry.category] ?? "Mentett jártasság"}</span>
-          {entry.description && <p>{entry.description}</p>}
-          <a className="kaosz-source" href="https://www.fantasycentrum.hu/old/CHERUBION/kaosz_szerepjatek.pdf#page=98" target="_blank" rel="noreferrer">Alapkönyvi leírás</a>
-          {skillRequirement(candidate) && <small>Kapcsolódó főérték · {skillRequirement(candidate)[0]}</small>}
-        </div></div>
-        <p>Választott szint <strong>{targetLevel || "—"}</strong></p>
-        <div className="kaosz-ranks" aria-label="Jártasságszint">
-          {ranks.map((level) => <button key={level} type="button" aria-pressed={level === targetLevel}
-            disabled={level !== quote?.level || Boolean(row.training) || Boolean(prerequisite)}
-            onClick={() => setTarget(level)}>{level}</button>)}
-        </div>
-        <div className="kaosz-cost" aria-live="polite"><span>◈ Jp-költség <strong>{quote ? count.format(quote.cost) + " Jp" : "—"}</strong></span>
-          <span>Aktuális Jp-egyenleg <strong>{count.format(balance)} Jp</strong></span></div>
-        {(requirements.length > 0 || alternatives.length > 0 || raceRestriction) && <div className="kaosz-requirements">
-          {requirements.length > 0 && <p>Előfeltételek · {requirements.join(", ")}</p>}
-          {alternatives.length > 0 && <p>Választható előfeltétel · {alternatives.join(" / ")}</p>}
-          {raceRestriction && <p>{raceRestriction}</p>}
-        </div>}
-        {prerequisite && <p role="status">{prerequisite}</p>}
-        {row.training ? <p>Folyamatban · {row.training.level}. szint</p>
-          : <button className="kaosz-add kaosz-active" disabled={!editing || !quote || Boolean(prerequisite) || quote.cost > balance}
-            onClick={() => toggle("training")}>＋ Hozzáadás</button>}
-        {quote && <label className="kaosz-method">Tanulás módja <select value={option} onChange={(event) => { setMethod(event.target.value); setTarget(null); }}>
-          {availableMethods.map((key) => <option key={key} value={key}>{methods[key]}</option>)}
-        </select></label>}
-        {editing && kmMode && <form className="kaosz-form" onSubmit={overrideRank}><label>KM-szint<input key={candidate} name="rank" type="number" min="0" step="1" required defaultValue={row.level} /></label><button type="submit">Szint felülírása</button></form>}
-        {editing && panel === "training" && quote && <form className="kaosz-form" onSubmit={start}>
-          {option === "mentor" && <label>A mentor jártasságszintje<input name="mentor" type="number" min={quote.mentorLevel} max="10" required /></label>}
-          <label><input name="verified" type="checkbox" required /> A Kalandmester ellenőrizte a tanulás feltételeit.</label>
-          <button type="submit">Képzés indítása</button>
-          <button type="button" onClick={approveImmediate}>KM jóváhagyása (TESZT)</button>
-        </form>}
-        <p className="kaosz-notice">{row.training ? "A foglalt Jp elszámolása a képzés jóváhagyásakor zárul." :
-          !quote ? "Ehhez a jártassághoz nincs elérhető új szint." :
-          quote.cost > balance ? "A fejlesztéshez nincs elég Jp." : "A jártasság a képzés jóváhagyásakor kerül az elsajátítottak közé."}</p>
-      </div>
-    </details>
-    {error && <p className="kaosz-notice" role="alert">{error}</p>}
 
     <section className="kaosz-learned">
       <header><h2>Elsajátított jártasságok</h2><span>Összesen {learned.length} jártasság</span></header>
@@ -268,12 +284,14 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
           ? specializationRefinementOptions(character, name).filter((key) => !Object.hasOwn(rows, key)) : [];
         const devotionNotice = devotionPrerequisiteMessage(character.skills, name, item.level, character);
         const total = item.prices.slice(0, item.level).reduce((sum, price) => sum + (price ?? 0), item.sunk ?? 0);
-        return <details key={name} className="kaosz-item">
-          <summary className="kaosz-row"><span><SkillArt name={name} /><span><strong>{name}</strong>
+        return <div key={name} className="kaosz-item">
+          <button type="button" className="kaosz-row" aria-expanded={candidate === name && selected?.list === "learned"} onClick={() => choose(name, "learned")}><span><SkillArt name={name} /><span><strong>{name}</strong>
             <small>{categories[skillEntry(name).category]}</small></span></span>
             <span>{item.level}. szint</span><span>{item.estimated ? "≈ " : ""}{count.format(total)} Jp</span><span>⌄</span>
-          </summary>
-          <div className="kaosz-inset">{skillEntry(name).description && <p>{skillEntry(name).description}</p>}
+          </button>
+          {candidate === name && selected?.list === "learned" && <>
+          {trainingDetails}
+          <div className="kaosz-inset">
             {devotionNotice && <p>{devotionNotice}</p>}
             {editing && refinements.length > 0 && <label>Szakosodás pontosítása <select value="" onChange={(event) => refine(name, event.target.value)}>
               <option value="">Válassz szakosodást</option>
@@ -287,19 +305,12 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
               <label>Megjegyzés <input name="note" maxLength={120} defaultValue={item.note} /></label>
               <button type="submit">Megjegyzés mentése</button>
             </form>}
-            <button onClick={() => choose(name)}>Jártasság adatlapja</button>
-          </div>
-        </details>;
+          </div></>}
+        </div>;
       })}
       {racialWeapon && <p className="kaosz-inset">{racialWeapon.name} · Faji szakosodás · Támadás {racialWeapon.attack} · Védekezés {racialWeapon.defense}</p>}
       {!learned.length && !racialWeapon && <p className="kaosz-inset">Nincs elsajátított jártasság.</p>}
     </section>
-    {pending.length > 0 && <section className="kaosz-inset"><h2>Folyamatban lévő képzések</h2>
-      {pending.map((name) => <div className="kaosz-pending" key={name}><strong>{name} · {rows[name].training.level}. szint</strong>
-        <button disabled={!editing} onClick={() => approve(name)}>KM-jóváhagyás</button>
-        <button disabled={!editing} onClick={() => save(name, cancelTraining(rows[name]))}>Visszavonás</button>
-      </div>)}
-    </section>}
     {creation && children}
     {onNavigate && <nav className="kaosz-bottom" aria-label="Karakterlap oldalai">
       {nav.map(([page, icon, label]) => <button key={page} aria-current={page === 2 ? "page" : undefined}

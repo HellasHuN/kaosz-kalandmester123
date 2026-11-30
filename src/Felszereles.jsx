@@ -12,7 +12,6 @@ import shield from "./equipment/art/shield.webp";
 import gear from "./equipment/art/gear.webp";
 import dagger from "./equipment/art/dagger.webp";
 import torch from "./equipment/art/torch.webp";
-import figure from "./equipment/art/figure.webp";
 import "./equipment/equipment.css";
 
 const images = { weapon, armor, shield, gear };
@@ -157,7 +156,7 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
       <button type="button" onClick={() => openPanel({ type: "help" })} aria-label="Súgó">?</button>
     </header>
     <div className="eq-metrics">
-      <button type="button" onClick={() => openPanel({ type: "weight" })}><strong>◉</strong><span>Teher<b>{knownMass}</b></span></button>
+      <button type="button" onClick={() => openPanel({ type: "weight" })}><strong>◉</strong><span>Terhelés<b>{knownMass}</b></span></button>
       <button type="button" onClick={() => openPanel({ type: "armor", zone: "Mellkas" })}><strong>⛨</strong><span>Védelem<b>{covered}/{zones.length} zóna</b></span></button>
       <button type="button" onClick={() => openPanel({ type: "weight" })}><strong>♟</strong><span>Gyorsaság<b>{speed.value ?? "—"}</b></span></button>
       <div><strong>♥</strong><span>Életerő<b>{character.currentFp ?? health} / {health} Fp</b></span></div>
@@ -262,9 +261,6 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
         </div>}
       </div>}
       {panel?.type === "armor" && <div className="eq-armor-panel">
-        <div className="eq-figure"><img src={figure} alt="Páncélos alak elölnézetben" />
-          {zones.map(([zone, x, y]) => <button type="button" key={zone} aria-label={`${zone}: ${armorSummary(zone)}`}
-            aria-pressed={panel.zone === zone} style={{ left: `${x}%`, top: `${y}%` }} onClick={() => setPanel({ ...panel, zone })}>•</button>)}</div>
         <div className="eq-zone-buttons">{zoneNames.map(zone => <button type="button" key={zone} aria-pressed={panel.zone === zone}
           onClick={() => setPanel({ ...panel, zone })}>{zone} · {armorSummary(zone)}</button>)}</div>
         <h3>{panel.zone} · {armorSummary(panel.zone)}</h3>

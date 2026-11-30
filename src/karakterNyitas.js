@@ -1,3 +1,4 @@
+import { readProfile } from "./characterProfile.js";
 import { ageStage } from "./karakterFoeertekek.js";
 import { subraces } from "./fajiSzabalyok.js";
 import { ancestryValidation, creationGenderOptions, fixedParentRace } from "./szarmazas.js";
@@ -22,7 +23,7 @@ export function openingError({ race, subrace, gender, age, ancestry, ageLimits }
 }
 
 export function characterProfession(character) {
-  return character.profession || character.hivatas;
+  return readProfile(character).profession;
 }
 
 function searchable(value) {

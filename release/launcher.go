@@ -29,13 +29,13 @@ func main() {
 	const url = "http://" + address + "/"
 	listener, err := net.Listen("tcp4", address)
 	if err != nil {
-		log.Fatal("A helyi port foglalt. Ha a TESZT 1.1 már fut, nyisd meg ezt a címet: ", url)
+		log.Fatal("A helyi port foglalt. Ha a TESZT 1.2 már fut, nyisd meg ezt a címet: ", url)
 	}
 	server := &http.Server{
 		Handler:           http.FileServer(http.Dir(dir)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-	fmt.Println("KÁOSZ TESZT 1.1 ·", url)
+	fmt.Println("KÁOSZ TESZT 1.2 ·", url)
 	fmt.Println("A leállításhoz zárd be ezt az ablakot.")
 	if !*noBrowser {
 		command := exec.Command("xdg-open", url)

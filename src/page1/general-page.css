@@ -290,3 +290,23 @@
 .compact-sheet-tools svg { width: 1.1rem; height: 1.1rem; }
 .general-navigation { z-index: 1; }
 .general-navigation::before { pointer-events: none; }
+
+.general-sheet:has(> .general-navigation) {
+  --sheet-navigation-height: clamp(3.05rem, 12vw, 4.25rem);
+  padding-bottom: calc(var(--sheet-navigation-height) + env(safe-area-inset-bottom) + 1rem);
+}
+
+.general-sheet > .general-navigation {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  width: min(100%, 760px);
+  margin-inline: auto;
+  padding: .25rem .35rem calc(.25rem + env(safe-area-inset-bottom));
+  background: #141114;
+  border-top: 1px solid #b78849;
+}
+
+html:has(.general-sheet > .general-navigation) {
+  scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+}
