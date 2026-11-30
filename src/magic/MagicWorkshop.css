@@ -316,3 +316,7 @@ body:has(.mw) {
   scrollbar-gutter: stable;
   align-content: start;
 }
+
+.mw-edition-quote { display: grid; gap: .3rem; }
+.mw-edition-quote div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .5rem; }
+.mw-edition-quote dd { margin: 0; overflow-wrap: anywhere; }

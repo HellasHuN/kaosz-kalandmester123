@@ -169,6 +169,7 @@ async function verify(browser, width, height) {
   assert.equal(await button("Arany", codices).getAttribute("aria-pressed"), "true");
   await button("Skarlát", codices).click();
   await page.getByRole("button", { name: /Lánghívás/ }).first().click();
+  await button("Elvarázsol").click();
   await page.getByRole("button", { name: /Varázslás/ }).first().click();
   await page.getByLabel(/feltételeket és komponenseket/).check();
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem("kaosz-karakterek"))[0].magic);
@@ -244,7 +245,7 @@ async function verify(browser, width, height) {
   try {
     for (const [width, height] of [[390, 844], [1440, 900]]) {
       await verify(browser, width, height);
-      console.log(`TESZT 1.2 és offline hálózati ellenőrzés PASS ${width}×${height}`);
+      console.log(`TESZT 1.3 és offline hálózati ellenőrzés PASS ${width}×${height}`);
     }
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

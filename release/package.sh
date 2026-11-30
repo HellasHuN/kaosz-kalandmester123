@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-destination="$(realpath -m "${1:-release/KAOSZ-TESZT-1.2-Windows.zip}")"
+destination="$(realpath -m "${1:-release/KAOSZ-TESZT-1.3-Windows.zip}")"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 npm run build

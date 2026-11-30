@@ -17,7 +17,7 @@ export function logAcademicCasting(character, magic, spell, context, { id, roll,
   if (magic.castingLog?.some(entry => entry.id === id) || (spell.fp != null && spell.fp !== 0 && method !== "manual" && !fpConfirmed) ||
       spellReadiness(character, magic, spell, "academic", context).state !== "ready") return magic;
   const { ep, difficulty } = spellCost(spell, "academic", context);
-  const { target } = academicMagicTrial(character, magic, spell, difficulty);
+  const { target } = academicMagicTrial(character, magic, spell, difficulty, spell.edition?.modifier);
   if ((method !== "manual" && percentileResult(target, roll) !== "success") || !Number.isFinite(ep) || ep < 0) return magic;
   const damage = damageDice && spell.id === "official:sebokozas" && readDamageDice(damageDice.join(" "), context.units);
   const remainingEp = magic.activeEp - ep;
@@ -35,7 +35,7 @@ export function logAcademicFailure(character, magic, spell, context, { id, roll,
       !Number.isFinite(epLoss) || epLoss < 0 || epLoss > availableMagicEp(character, magic) ||
       !consequence?.trim() || consequence.length > 1000) return magic;
   const { difficulty } = spellCost(spell, "academic", context);
-  const { target } = academicMagicTrial(character, magic, spell, difficulty);
+  const { target } = academicMagicTrial(character, magic, spell, difficulty, spell.edition?.modifier);
   const outcome = percentileResult(target, roll);
   if (outcome !== "failure" && outcome !== "critical-failure") return magic;
   const remainingEp = magic.activeEp - epLoss;
@@ -50,7 +50,7 @@ export function recordAcademicPendingFailure(character, magic, spell, context, {
   if (!["Kódexfüggetlen", "Skarlát", "Azúr", ...remainingCodexNames].includes(spell.codex) || magic.castingLog?.some(entry => entry.id === id) ||
       spellReadiness(character, magic, spell, "academic", context).state !== "ready") return magic;
   const { difficulty } = spellCost(spell, "academic", context);
-  const { target } = academicMagicTrial(character, magic, spell, difficulty);
+  const { target } = academicMagicTrial(character, magic, spell, difficulty, spell.edition?.modifier);
   const result = percentileResult(target, roll);
   if (result !== "failure" && result !== "critical-failure") return magic;
   const outcome = result === "failure" ? "Sikertelen létrehozási próba" : "Katasztrofális rontás";

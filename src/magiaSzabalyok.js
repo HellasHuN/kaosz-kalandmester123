@@ -69,16 +69,17 @@ export function freeMagicTrial(character, difficulty) {
   return { level, target: emeraldTargets[level - 1]?.[difficulty - 1] ?? null };
 }
 
-export function academicMagicTrial(character, magic, spell, difficulty) {
+export function academicMagicTrial(character, magic, spell, difficulty, modifier = 0) {
   const level = character.skills?.[magicUseSkills.academic] ?? 0;
   const base = emeraldTargets[level - 1]?.[difficulty - 1];
   const benefits = academicAccess(magic, spell);
-  return { ...benefits, level, target: base == null ? null : Math.min(100, base + benefits.bonus) };
+  return { ...benefits, level, target: base == null ? null : Math.min(100, Math.max(0, base + benefits.bonus + modifier)) };
 }
 
-export function sacredMagicTrial(character, difficulty) {
+export function sacredMagicTrial(character, difficulty, modifier = 0) {
   const level = character.skills?.["Elhivatottság*"] ?? 0;
-  return { level, target: emeraldTargets[level - 1]?.[difficulty - 1] ?? null };
+  const base = emeraldTargets[level - 1]?.[difficulty - 1];
+  return { level, target: base == null ? null : Math.min(100, Math.max(0, base + modifier)) };
 }
 
 function normalizeCodexName(value) {
@@ -227,6 +228,10 @@ export function availableMagicEp(character, magic, ownReservation) {
   return available;
 }
 
+export function blackOverflowApproved(spell, context) {
+  return spell.codex === "Fekete" && context.editionRules === true && context.km === true && context.overflowApproved === true;
+}
+
 export function spellReadiness(character, magic, spell, form, context = {}) {
   const cost = spellCost(spell, form, context);
   const variant = spell.ep?.kind === "targetVariant" && form === "academic" && cost.difficulty != null;
@@ -258,7 +263,7 @@ export function spellReadiness(character, magic, spell, form, context = {}) {
     if (cost.ep !== reserved) return { state: "blocked", reasons: ["Az Ep-igény eltér a kikért varázslatban rögzített összegtől."] };
   }
   if (cost.ep != null && ((available != null && cost.ep > available) ||
-      (checksRelease && cost.ep > limits.release))) {
+      (checksRelease && cost.ep > limits.release && !blackOverflowApproved(spell, context)))) {
     return { state: "blocked", reasons: ["A szokásos használathoz kevés a rendelkezésre álló vagy felszabadítható Ep."] };
   }
   if (available == null || cost.ep == null || cost.difficulty == null || !context.conditionsConfirmed) {
@@ -293,7 +298,7 @@ export function recordAcquisition(character, magic, spell, form, context) {
   const entry = { spellId: spell.id, form };
   if (form === "sacred") {
     const { ep } = spellCost(spell, form, context);
-    if (sacredRequestLimit(character, magic, ep)) return magic;
+    if (sacredRequestLimit(character, magic, ep, blackOverflowApproved(spell, context))) return magic;
     entry.ep = ep;
     if (context.units) entry.units = context.units;
     if (context.target) entry.target = context.target;
@@ -301,11 +306,11 @@ export function recordAcquisition(character, magic, spell, form, context) {
   return { ...magic, acquisitions: [...magic.acquisitions, entry] };
 }
 
-export function sacredRequestLimit(character, magic, ep) {
+export function sacredRequestLimit(character, magic, ep, allowOverflow = false) {
   if (ep == null) return "A konkrét Ep-igény ellenőrzendő.";
   if (magic.activeEp == null) return "Az aktuális Varázserő nincs rögzítve.";
   const limits = magicLimits(character);
-  if (ep > limits.release) return "Kevés az egyszerre felszabadítható Ep.";
+  if (ep > limits.release && !allowOverflow) return "Kevés az egyszerre felszabadítható Ep.";
   const available = availableMagicEp(character, magic);
   if (available == null) return "A szabad Ep-keret nem állapítható meg.";
   if (ep > available) return "Kevés a szabad Ep az aktuális Varázserőből.";

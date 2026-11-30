@@ -1,8 +1,9 @@
+import { editionFields } from "./editionParameters.js";
 import { airSpellsById } from "../alabastrom/rules.js";
-import IndependentWorkshop from "./independent-ui/IndependentWorkshop.jsx";
+import { BookOpen, Droplets, Flame, Gem, Hourglass, Leaf, Mountain, Skull, Sun } from "lucide-react";
 import AlabastromCodex from "../alabastrom/AlabastromCodex.jsx";
 import { useEffect, useRef, useState } from "react";
-import { availableMagicEp, magicLimits, spellAccess } from "../magiaSzabalyok.js";
+import { availableMagicEp, magicLimits, readDamageDice, spellAccess } from "../magiaSzabalyok.js";
 import { readMagic } from "../magiaSzabalyok.js";
 import { readPercentileRoll } from "../teszt/dice.js";
 import { codexEdition, editionArtwork } from "./codexEditions.js";
@@ -14,6 +15,17 @@ import "./MagicWorkshop.css";
 
 const colors = ["#eebe60", "#ccb489", "#ff653e", "#63bafd", "#eef1ff", "#c49d7c", "#84c367", "#cb8ce6", "#acb4e6", "#95d6b4", "#ecc97d"];
 const outcomes = { success: "Sikeres varázslás", failure: "Sikertelen varázslás", "critical-failure": "Katasztrofális rontás" };
+const editionThemes = {
+  Kódexfüggetlen: [BookOpen, "Kódexfüggetlen mágia", "#97805e", "#211b17"],
+  Skarlát: [Flame, "Tűzmágia", "#ff9668", "#310e0c"],
+  Azúr: [Droplets, "Vízmágia", "#74b7e6", "#0a243b"],
+  Gránit: [Mountain, "Földmágia", "#c49d7c", "#2e1d14"],
+  Smaragd: [Leaf, "Természetmágia", "#a0d080", "#102a1e"],
+  Fekete: [Skull, "Feketemágia", "#d9a5e9", "#1d1027"],
+  Ezüst: [Hourglass, "Időmágia", "#ccd5fc", "#171b38"],
+  Kígyókő: [Gem, "Tudatmágia", "#93d6b4", "#12282b"],
+  Arany: [Sun, "Jóslás és érzékelés", "#ecc97d", "#312413"],
+};
 const forms = { academic: "Akadémikus mágia", sacred: "Szakrális mágia" };
 
 function artwork(spell) {
@@ -60,25 +72,37 @@ function Outcome({ record }) {
   return <p className="mw-outcome" data-outcome={record.outcome} role="status">
     <strong>{outcomes[record.outcome] ?? record.outcome}</strong>{record.roll != null && <><br />Dobás {record.roll} · Célszám {record.target}</>}
     <br />{record.status === "pending" ? "KM elbírálására vár" : `${record.epLoss ?? record.ep ?? ((record.previousEp ?? 0) - (record.remainingEp ?? 0))} Ep elszámolva`}
+    {record.linkedSpellId && <><br />Kapcsolódó formula: {catalog.find(spell => spell.id === record.linkedSpellId)?.name} · {record.delay} szegmens</>}
+    {record.delayedBy && <><br />Késleltetve · {record.delayedBy} szegmens</>}
+    {record.embeddedRoll != null && <><br />Beépített rontás · {record.embeddedRoll} / {record.embeddedTarget}</>}
+    {record.ownFp > 0 && <><br />Saját forrás · {record.ownFp} Fp</>}
+    {record.externalFp > 0 && <><br />Külső forrás · {record.externalFp} Fp</>}
+    {record.overflowFp > 0 && <><br />Túlcsordulás · {record.overflowFp} saját Fp-veszteség</>}
     {record.consequence && <><br />{record.consequence}</>}
+    {record.status !== "pending" && (record.outcome === "success" || /sikeres létrehozási próba|Kézzel elbírált siker|Kézi KM/.test(record.outcome)) &&
+      record.formulaResult?.detail && <><br />{record.formulaResult.detail}</>}
   </p>;
 }
 
-function Casting({ character, magic, spell, form, km, update }) {
+function Casting({ character, magic, spell, form, km, update, editionRules }) {
   const reservation = magic.acquisitions.find(entry => entry.form === "sacred" && entry.spellId === spell.id);
   const [values, setValues] = useState({ units: reservation?.units ?? "",
     target: reservation?.target ? (reservation.target.self ? "self" : "other") : "",
     kg: reservation?.target?.kg ?? "", approvedEp: reservation?.parameters?.approvedEp ?? "",
     approvedDifficulty: reservation?.parameters?.approvedDifficulty ?? "", reference: reservation?.parameters?.referenceSpellId ?? "",
-    conditions: false, fp: false, manual: "" });
+    conditions: false, fp: false, manual: "", damage: "", overflow: false, embeddedRoll: "", externalFp: "0", contact: false });
+  const [editionValues, setEditionValues] = useState(reservation?.parameters?.editionValues ?? {});
+  const level = character.skills?.[form === "sacred" ? "Elhivatottság*" : "Mágiahasználat (akadémikus)"] ?? 0;
+  const rulesFields = editionRules ? editionFields(spell, level, editionValues) : [];
   const [attempt, setAttempt] = useState(null);
   const [error, setError] = useState("");
   const lock = useRef(false);
-  const context = { testAccess: true,
+  const damageDice = readDamageDice(values.damage, Number(values.units));
+  const context = { testAccess: true, editionRules, damageDice, ...(editionRules && { editionValues }),
     units: Number(values.units), approvedEp: values.approvedEp === "" ? undefined : Number(values.approvedEp),
     approvedDifficulty: Number(values.approvedDifficulty), referenceSpellId: values.reference,
     target: values.target ? { self: values.target === "self", kg: Number(values.kg) } : undefined,
-    conditionsConfirmed: values.conditions, fpConfirmed: values.fp, km,
+    conditionsConfirmed: values.conditions, fpConfirmed: values.fp, overflowApproved: values.overflow, blackExternalFp: Number(values.externalFp), blackContact: values.contact, km,
   };
   const preview = castPreview(character, magic, spell, form, context);
   const record = magic.castingLog.find(item => item.id === attempt);
@@ -90,12 +114,17 @@ function Casting({ character, magic, spell, form, km, update }) {
   const field = key => ({ value: values[key], onChange: event => setValues({ ...values, [key]: event.target.value }) });
   const confirm = key => ({ checked: values[key], onChange: event => setValues({ ...values, [key]: event.target.checked }) });
 
-  function submit(roll, manual = false) {
-    if (lock.current || pending || requesting) return;
+  function submit(roll, manual = false, auto = false) {
+    if (lock.current || pending || requesting || (editionRules && values.damage.trim() && !damageDice)) return;
     lock.current = true;
     const id = crypto.randomUUID();
-    const next = update((previous, current) => resolveCast(current, previous, spell, form, context,
-      { id, roll, manual, recordedAt: new Date().toISOString() }));
+    const embeddedRoll = preview.embeddedTarget == null || manual ? undefined
+      : auto ? rollPercentile() : readPercentileRoll(values.embeddedRoll);
+    const fpd = preview.blackFp?.fp;
+    const fpDice = !manual && typeof fpd === "object"
+      ? Array.from({ length: fpd.count }, () => Math.floor(Math.random() * fpd.sides) + 1) : undefined;
+    const attempt = { id, roll, manual, embeddedRoll, fpDice, recordedAt: new Date().toISOString() };
+    const next = update((previous, current) => resolveCast(current, previous, spell, form, context, attempt));
     if (next) {
       setAttempt(id);
       setError("");
@@ -108,6 +137,20 @@ function Casting({ character, magic, spell, form, km, update }) {
   return <section className="mw-casting" aria-label="Varázslási panel">
     <h3>{requesting ? "Szakrális kikérés" : "Létrehozási próba"}</h3>
     <div className="mw-parameters">
+      {rulesFields.filter(field => km || field.key !== "disruption").map(field => {
+        const current = editionValues[field.key] ?? field.initial;
+        const change = value => setEditionValues(previous => ({ ...previous, [field.key]: value }));
+        return <label key={field.key}>{field.label}
+          {field.options ? <select value={String(current ?? "")} onChange={event =>
+            change(field.options.find(([value]) => String(value) === event.target.value)?.[0])}>
+            {field.options.map(([value, label]) => <option key={String(value)} value={String(value)}>{label}</option>)}
+          </select> : field.checkbox ? <input type="checkbox" checked={current} onChange={event => change(event.target.checked)} />
+            : <input type={field.text ? "text" : "number"} value={current ?? ""} min={field.min} max={field.max}
+              step={field.step ?? 1} maxLength={field.text ? 300 : undefined}
+              onChange={event => change(field.text ? event.target.value : event.target.value === "" ? "" : Number(event.target.value))} />}
+        </label>;
+      })}
+      {rulesFields.length === 0 && <>
       {(air || ep?.kind === "perUnit" || ep?.kind === "flight") && <label>{air?.label ?? `Mennyiség (${ep.unit ?? "perc"})`}
         {air?.choices ? <select {...field("units")}><option value="">Válassz</option>
           {air.choices.map((cost, index) => <option key={cost} value={index + 1}>
@@ -127,11 +170,31 @@ function Casting({ character, magic, spell, form, km, update }) {
           <option key={item.id} value={item.id}>{item.name} · {item.ep.amount} Ep</option>)}</select></label>}
       {km && !Number.isInteger(spell.difficulty) && ep?.kind !== "targetVariant" &&
         <label>KM által jóváhagyott nehézség<input type="number" min="1" max="12" {...field("approvedDifficulty")} /></label>}
+      </>}
     </div>
     <p className="mw-trial-stats">Ep-igény <strong>{preview.ep ?? "—"}</strong> · Nehézség <strong>{preview.difficulty ?? "—"}</strong> · Célszám <strong>{preview.target ?? "—"}</strong></p>
+    {preview.edition && <dl className="mw-edition-quote">
+      {[["Hatóidő", preview.edition.duration], ["Erő", preview.edition.power],
+        ["Hatótávolság", preview.edition.range], ["Fp-igény", preview.edition.fpText],
+        ["Hatás", preview.edition.effect || preview.edition.detail]].filter(([,value]) => value != null && value !== "")
+        .map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>}
+    {editionRules && spell.id === "official:sebokozas" && <label>Kézi sebzésdobás (opcionális, d6)
+      <input inputMode="numeric" {...field("damage")} />
+      {values.damage.trim() && !damageDice && <small>Adj meg a sebzéskockák számának megfelelő 1–6 közötti értékeket.</small>}
+    </label>}
+    {editionRules && km && spell.codex === "Fekete" && preview.ep > magicLimits(character).release &&
+      <label className="mw-check"><input type="checkbox" {...confirm("overflow")} />
+        KM jóváhagyja a túlcsordulást ({preview.ep * 2} saját Fp)</label>}
     {preview.componentFree && <p>A szakosodás miatt az anyagi komponens elhagyható.</p>}
     <label className="mw-check"><input type="checkbox" {...confirm("conditions")} /> A feltételeket és komponenseket ellenőriztem</label>
-    {Boolean(spell.fp) && <label className="mw-check"><input type="checkbox" {...confirm("fp")} /> A külön {spell.fp} Fp elszámolva</label>}
+    {preview.blackFp?.source === "mixed" && <div className="mw-parameters">
+      <label>Külső Fp (0 = saját forrás)<input type="number" min="0"
+        max={preview.blackFp.externalLimit ?? preview.blackFp.maximum} {...field("externalFp")} /></label>
+      {Number(values.externalFp) > 0 && <label className="mw-check"><input type="checkbox" {...confirm("contact")} /> A külső forrás elérhető és érintkezik</label>}
+    </div>}
+    {(Boolean(spell.fp) || preview.blackFp) && <label className="mw-check"><input type="checkbox" {...confirm("fp")} />
+      {preview.blackFp ? `A ${preview.blackFp.fpText} Fp költség és a forrás jóváhagyva` : `A külön ${spell.fp} Fp elszámolva`}</label>}
     {!record && preview.reasons.length > 0 && <p className="mw-muted">{preview.reasons.join(" ")}</p>}
     {requesting ? <button type="button" disabled={!values.conditions} onClick={() => {
       const saved = update((previous, current) => requestFormula(current, previous, spell, context));
@@ -141,8 +204,10 @@ function Casting({ character, magic, spell, form, km, update }) {
       submit(readPercentileRoll(values.manual));
     }}>
       <label>Kézi k100<input inputMode="numeric" maxLength={3} required {...field("manual")} /></label>
+      {preview.embeddedTarget != null && <label>A beépített rontás k100 dobása · {preview.embeddedTarget} célszám
+        <input inputMode="numeric" maxLength={3} required {...field("embeddedRoll")} /></label>}
       <button type="submit" disabled={!preview.ready || !!record || pending}>Kézi dobás rögzítése</button>
-      <button type="button" disabled={!preview.ready || !!record || pending} onClick={() => submit(rollPercentile())}>Automatikus k100</button>
+      <button type="button" disabled={!preview.ready || !!record || pending} onClick={() => submit(rollPercentile(), false, true)}>Automatikus k100</button>
     </form>}
     {km && !requesting && <button type="button" disabled={!!record || pending || !values.conditions}
       onClick={() => submit(null, true)}>Dobás nélküli KM-siker rögzítése</button>}
@@ -157,7 +222,7 @@ function Casting({ character, magic, spell, form, km, update }) {
   </section>;
 }
 
-function SpellCard({ row, character, magic, form, km, creation, update }) {
+function SpellCard({ row, character, magic, form, km, creation, update, editionRules }) {
   const { spell, access } = row;
   const [casting, setCasting] = useState(false);
   const preview = castPreview(character, magic, spell, form, { testAccess: !creation });
@@ -178,13 +243,13 @@ function SpellCard({ row, character, magic, form, km, creation, update }) {
           : <span>Elsajátítás szükséges</span>}
       <span>Smaragd Tábla<br /><strong>{preview.target == null ? "Paraméterfüggő" : `${preview.target}% sikeresély`}</strong></span>
     </div>
-    {casting && <Casting {...{ character, magic, spell, form, km, update }} />}
+    {casting && <Casting {...{ character, magic, spell, form, km, update, editionRules }} />}
     {[
       ["Dobás és sikeresély", `Smaragd Tábla · ${preview.level}. szint · célszám: ${preview.target ?? "paraméterfüggő"}`],
       ["Komponensek", spell.components ?? "—"],
       ["Feltételek", [spell.requiredSkill, form === "sacred" ? "Kódexengedély és kikérés" : "Megtanult formula és elegendő Ep",
         spell.fp ? `${spell.fp} Fp` : null].filter(Boolean).join(" · ")],
-      ["Hatás", spellText(spell) ?? `Erő: ${spell.power ?? "helyzettől függ"} · A hatás leírása az Alapkönyv ${spell.page}. oldalán.`],
+      ["Hatás", spellText(spell, editionRules) ?? `Erő: ${spell.power ?? "helyzettől függ"} · A hatás leírása az Alapkönyv ${spell.page}. oldalán.`],
       ["Részletes leírás", `Hatótáv: ${spell.range ?? "—"} · Hatóidő: ${spell.duration ?? "—"} · Elmondás: ${spell.castTime ?? "—"} · Alapkönyv, ${spell.page}. oldal`],
     ].map(([label, value]) => <details key={label}><summary>{label}</summary><p>{value}</p></details>)}
   </div>;
@@ -194,8 +259,10 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
   const magic = { castingLog: [], ...readMagic(character) };
   const ownView = codex !== codexOrder[0];
   const airView = codex === "Alabástrom";
-  const independentView = codex === "Kódexfüggetlen";
-  const standaloneView = airView || independentView;
+  const edition = editionThemes[codex];
+  const cover = edition && codexArt(codex);
+  const theme = edition && { "--book-accent": edition[2], "--book-shadow": edition[3],
+    "--book-cover": cover ? `url("${cover}")` : undefined };
   const [form, setForm] = useState("academic");
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
@@ -223,10 +290,9 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
     setSelected(null);
   }
 
-  const activeRow = ownView ? rows.find(row => row.spell.id === selected) : undefined;
   return <section className="mw" data-codex-view={ownView ? codex : undefined}>
     <header className="mw-title"><h1>Mágia</h1></header>
-    {!standaloneView && <section className="mw-hero">
+    {!ownView && <section className="mw-hero">
       <img src={ownView ? codexArt(codex) ?? book : book} width="160" height="106" alt="" />
       <div><h2>{ownView ? `${codex} kódex` : forms[form]}</h2><p>Választott kódex <strong>{codex}</strong></p><p>{character.name}</p></div>
       <label>Mágiaút<select value={form} onChange={event => { setForm(event.target.value); changeCodex(codex); }}>
@@ -234,7 +300,7 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
       </select></label>
     </section>}
     <CodexStrip codex={codex} onChange={changeCodex} />
-    {!standaloneView && <>
+    {!ownView && <>
     <dl className="mw-resources">
       {[["Aktív Ep", magic.activeEp], ["Esszenciapajzs", magic.shield], ["Felszabadítható Ep", limits.release],
         ["Szabad Ep", availableMagicEp(character, magic)]].map(([label, value]) =>
@@ -294,13 +360,17 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
       history.open = true;
       history.scrollIntoView();
     }}>Mágiaelőzmények</button>
-    {independentView ? <IndependentWorkshop {...{ character, magic, form, setForm, km, costLabel }} testAccess={!creation}
-      renderCasting={row => <SpellCard key={row.spell.id + form} {...{ row, character, magic, form, km, creation, update }} />} />
-      : airView ? <AlabastromCodex character={character} form={form} setForm={setForm} testAccess={!creation}
+    {ownView ? <AlabastromCodex key={codex} character={character} form={form} setForm={setForm} testAccess={!creation}
+      {...(!airView && {
+        entries: catalog.filter(spell => spell.codex === codex)
+          .map(spell => ({ ...spell, effect: spellText(spell, true) })),
+        title: codex === "Kódexfüggetlen" ? "Kódexfüggetlen mágia" : `${codex} kódex`,
+        icon: edition?.[0], school: edition?.[1], theme, artwork, labelCost: costLabel,
+      })}
       preview={spell => castPreview(character, magic, catalog.find(item => item.id === spell.id) ?? spell, form, { testAccess: !creation })}
       renderCasting={(formula, access) => {
         const spell = catalog.find(item => item.id === formula.id) ?? formula;
-        return <SpellCard key={spell.id + form} row={{ spell, access, understood: access.recorded || access.temporary }}
+        return <SpellCard editionRules={!airView} key={spell.id + form} row={{ spell, access, understood: access.recorded || access.temporary }}
           {...{ character, magic, form, km, creation, update }} />;
       }} /> : <div className="mw-catalog-layout">
     <div className="mw-catalog-index" data-scroll-catalog={!ownView}>
@@ -322,10 +392,7 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
       })}
     </ul>
     </div>
-    {ownView && <article className="mw-edition-detail" aria-label={`${codex} varázslat adatlap`}>
-      {activeRow ? <SpellCard key={activeRow.spell.id + form} row={activeRow} {...{ character, magic, form, km, creation, update }} />
-        : <p>Válassz egy varázslatot az adatlap megnyitásához.</p>}
-    </article>}
+
     </div>}
     <details className="mw-history" id="magiaelozmenyek">
       <summary>Mágiaelőzmények ({magic.castingLog.length})</summary>

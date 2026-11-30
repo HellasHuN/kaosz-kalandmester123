@@ -101,3 +101,27 @@
 
 .air-dialog fieldset { display: flex; flex-wrap: wrap; gap: .45rem .8rem; }
 .air-dialog fieldset label { margin: 0; }
+
+.air-codex[data-themed="true"] {
+  --gold: var(--book-accent);
+  background: radial-gradient(ellipse at 67% 0%, color-mix(in srgb, var(--book-accent) 65%, transparent), transparent 39%),
+    radial-gradient(ellipse at 9% 58%, color-mix(in srgb, var(--book-accent) 30%, var(--book-shadow)), transparent 56%),
+    var(--book-shadow);
+}
+.air-codex[data-themed="true"] .air-mast {
+  border-color: var(--book-accent);
+  background: linear-gradient(90deg, var(--book-shadow) 35%, transparent),
+    var(--book-cover) right 42% / 58% auto no-repeat, var(--book-shadow);
+}
+.air-codex[data-themed="true"] .air-mast svg { color: var(--book-accent); filter: drop-shadow(0 0 12px var(--book-accent)); }
+.air-codex[data-themed="true"] .air-stats div { background: var(--book-shadow); border-color: var(--book-accent); }
+.air-codex[data-themed="true"] .air-paper { --paper: color-mix(in srgb, #f1e6ca 85%, var(--book-accent)); }
+.air-codex[data-themed="true"] :where(button:not(.air-paper), select, input:not([type=checkbox],[type=radio])) {
+  border-color: var(--book-accent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--book-shadow) 70%, var(--book-accent)), var(--book-shadow) 72%);
+}
+.air-codex[data-themed="true"] .air-primary {
+  background: linear-gradient(color-mix(in srgb, var(--book-shadow) 45%, var(--book-accent)), var(--book-shadow) 65%);
+}
+.air-codex .air-mast h1 { color: #fff5dc; }
+.air-codex[data-themed="true"] .air-filters input::placeholder { color: #e6d8c4; opacity: 1; }

@@ -5,6 +5,7 @@ import { formulas as granite } from "../granit/formulas.js";
 import { emeraldEffects as emerald } from "../emerald/effects.js";
 import { formulas as silver } from "../ezust/formulas.js";
 import { formulas as serpent } from "./kigyoko/formulas.js";
+import black from "../fekete-kodex/descriptions.json" with { type: "json" };
 import { catalog as golden } from "../arany/catalog.js";
 
 const files = import.meta.glob(["../fekete-kodex/art/*.webp", "../ezust/art/*.webp",
@@ -24,8 +25,8 @@ const effects = {
   Arany: Object.fromEntries(golden.map(row => [row.key, row.effect])),
 };
 
-export function spellText(spell) {
-  return effects[spell.codex]?.[spell.id.slice(9)] ?? spell.note;
+export function spellText(spell, edition = false) {
+  return (edition && spell.codex === "Fekete" ? black[spell.id] : effects[spell.codex]?.[spell.id.slice(9)]) ?? spell.note;
 }
 
 export function spellArt(spell) {

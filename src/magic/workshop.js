@@ -1,7 +1,9 @@
+import { maxHealth } from "../eletero.js";
+import { editionQuote } from "./editionParameters.js";
 import { airCost, airSpellsById } from "../alabastrom/rules.js";
 import { spells } from "../varazslatAdatok.js";
 import {
-  academicMagicTrial, availableMagicEp, finishSacredSpell, recordAcquisition,
+  academicMagicTrial, availableMagicEp, blackOverflowApproved, finishSacredSpell, magicLimits, recordAcquisition,
   sacredMagicTrial, spellAccess, spellCost, spellReadiness,
 } from "../magiaSzabalyok.js";
 import { percentileResult } from "../teszt/trials.js";
@@ -34,7 +36,13 @@ export function getRows(character, magic, { query = "", codex = codexOrder[0], t
     });
 }
 
-function preparedSpell(spell, context) {
+function preparedSpell(character, spell, form, context) {
+  const edition = editionQuote(character, spell, form, context);
+  if (edition !== undefined) {
+    const valid = Number.isSafeInteger(edition?.ep) && edition.ep >= 0;
+    return { ...spell, edition, difficulty: edition?.difficulty ?? spell.difficulty,
+      ep: valid ? { kind: "fixed", amount: edition.ep } : { kind: "variable" } };
+  }
   const { km, approvedEp, approvedDifficulty } = context;
   const air = airSpellsById.get(spell.id);
   if (spell.ep?.kind === "variable" && air?.input) {
@@ -49,32 +57,117 @@ function preparedSpell(spell, context) {
   return { ...spell, ep, difficulty };
 }
 
+function chainIssue(character, magic, spell, form, context) {
+  const chain = magic.silverChain;
+  if (chain && (chain.spellId !== spell.id || chain.form !== form)) {
+    return "A láncolt formulát kell következőként varázsolni.";
+  }
+  const linkedId = context.editionRules && spell.id === "official:kesleltetes"
+    ? context.editionValues?.linked ?? "official:levitalas" : undefined;
+  if (!linkedId) return "";
+  const linked = catalog.find(item => item.id === linkedId && item.codex === "Ezüst" && item.id !== spell.id);
+  const access = linked && spellAccess(character, magic, linked, form, context);
+  return access?.allowed && (access.recorded || access.temporary) ? "" : "A láncolt formulához használati jogosultság szükséges.";
+}
+
+function blackFp(spell, edition) {
+  if (spell.codex !== "Fekete" || !edition || edition.source === "permanent") return null;
+  const maximum = typeof edition.fp === "object" ? edition.fp.count * edition.fp.sides : edition.fp;
+  return Number.isSafeInteger(maximum) && maximum > 0 ? { maximum, ...edition } : null;
+}
+
+function blackFpIssue(character, fp, context) {
+  if (!fp) return "";
+  const external = context.blackExternalFp ?? 0;
+  if (!Number.isSafeInteger(external) || external < 0 ||
+      (external > 0 && (fp.source !== "mixed" || !context.blackContact || external > (fp.externalLimit ?? fp.maximum)))) {
+    return "A külső Fp forrását és mennyiségét ellenőrizni kell.";
+  }
+  return fp.source !== "target" && fp.maximum - external > (character.currentFp ?? maxHealth(character))
+    ? "Nincs elegendő saját Fp ehhez a formulához." : "";
+}
+
 export function castPreview(character, magic, spell, form, context) {
-  const prepared = preparedSpell(spell, context);
+  const prepared = preparedSpell(character, spell, form, context);
   const cost = spellCost(prepared, form, context);
-  const trial = form === "sacred" ? sacredMagicTrial(character, cost.difficulty)
-    : academicMagicTrial(character, magic, spell, cost.difficulty);
+  const trialFor = (difficulty, modifier) => form === "sacred" ? sacredMagicTrial(character, difficulty, modifier)
+    : academicMagicTrial(character, magic, spell, difficulty, modifier);
+  const trial = trialFor(cost.difficulty, prepared.edition?.modifier);
+  const embeddedTarget = prepared.edition?.embedded &&
+    trialFor(prepared.edition.embedded.difficulty, prepared.edition.embeddedModifier).target;
   const readiness = spellReadiness(character, magic, prepared, form, context);
   const reasons = [...readiness.reasons];
-  if (spell.fp && !context.fpConfirmed) reasons.push("A külön Fp-költség elszámolását erősítsd meg.");
+  const chainProblem = chainIssue(character, magic, spell, form, context);
+  if (chainProblem) reasons.push(chainProblem);
+  const fp = blackFp(spell, prepared.edition);
+  const fpProblem = blackFpIssue(character, fp, context);
+  if (fpProblem) reasons.push(fpProblem);
+  if ((spell.fp || fp) && !context.fpConfirmed) reasons.push("A külön Fp-költség elszámolását erősítsd meg.");
   if (trial.target == null) reasons.push("A próba célszáma még nem állapítható meg.");
-  return { ...cost, ...trial, reasons, ready: reasons.length === 0 };
+  const overflowFp = blackOverflowApproved(spell, context) && cost.ep > magicLimits(character).release ? 2 * cost.ep : 0;
+  return { ...cost, ...trial, edition: prepared.edition, blackFp: fp, embeddedTarget, overflowFp, reasons, ready: reasons.length === 0 };
 }
 
 export function requestFormula(character, magic, spell, context) {
-  const prepared = preparedSpell(spell, context);
+  const prepared = preparedSpell(character, spell, "sacred", context);
   if (!spellAccess(character, magic, spell, "sacred").allowed || !context.conditionsConfirmed) return magic;
   const next = recordAcquisition(character, magic, prepared, "sacred", context);
   if (next === magic) return magic;
-  const { approvedEp, approvedDifficulty, referenceSpellId } = context;
-  const entry = { ...next.acquisitions.at(-1), parameters: { approvedEp, approvedDifficulty, referenceSpellId } };
+  const { approvedEp, approvedDifficulty, referenceSpellId, editionValues } = context;
+  const entry = { ...next.acquisitions.at(-1), parameters: { approvedEp, approvedDifficulty, referenceSpellId, ...(editionValues && { editionValues }) } };
   return { ...next, acquisitions: [...next.acquisitions.slice(0, -1), entry] };
 }
 
-export function resolveCast(character, magic, spell, form, context, { id, roll, manual = false, recordedAt }) {
-  if (!id || magic.castingLog?.some(entry => entry.id === id ||
+export function resolveCast(character, magic, spell, form, context, attempt) {
+  const next = settleCast(character, magic, spell, form, context, attempt);
+  if (next === magic || (!context.editionRules && !magic.silverChain)) return next;
+  const edition = editionQuote(character, spell, form, context);
+  const { overflowFp, embeddedTarget, blackFp: fp, target } = castPreview(character, magic, spell, form, context);
+  const fpTotal = !attempt.manual && fp && percentileResult(target, attempt.roll) === "success"
+    ? typeof fp.fp === "object" ? attempt.fpDice.reduce((sum, die) => sum + die, 0) : fp.fp
+    : 0;
+  const externalFp = fpTotal && (fp.source === "target" ? fpTotal : Math.min(fpTotal, context.blackExternalFp ?? 0));
+  const ownFp = fpTotal - externalFp;
+  const delay = context.editionRules && spell.id === "official:kesleltetes"
+    ? 50 * (context.editionValues?.units ?? 1) : 0;
+  const creation = delay > 0 && next.activeEp < magic.activeEp;
+  const linked = creation ? {
+    spellId: context.editionValues?.linked ?? "official:levitalas", form, delay,
+  } : null;
+  if (!edition && !overflowFp && !linked && !magic.silverChain) return next;
+  const result = Object.fromEntries(Object.entries({
+    duration: edition?.duration, power: edition?.power, range: edition?.range,
+    detail: edition?.effect || edition?.detail, fpCost: edition?.fpText,
+  }).filter(([, value]) => value != null && value !== ""));
+  return { ...next, ...((linked || magic.silverChain) && { silverChain: linked }), castingLog: next.castingLog.map(entry => entry.id === attempt.id
+    ? { ...entry, formulaResult: result, ...(overflowFp && { overflowFp }),
+      ...(fpTotal && { ownFp, externalFp }),
+      ...(linked && { linkedSpellId: linked.spellId, delay: linked.delay }),
+      ...(magic.silverChain && { delayedBy: magic.silverChain.delay }),
+      ...(embeddedTarget != null && !attempt.manual && { embeddedTarget, embeddedRoll: attempt.embeddedRoll }) } : entry) };
+}
+
+function settleCast(character, magic, spell, form, context, { id, roll, embeddedRoll, fpDice, manual = false, recordedAt }) {
+  if (!id || chainIssue(character, magic, spell, form, context) || magic.castingLog?.some(entry => entry.id === id ||
     (entry.status === "pending" && entry.spellId === spell.id && (entry.form ?? "academic") === form))) return magic;
-  const prepared = preparedSpell(spell, context);
+  const prepared = preparedSpell(character, spell, form, context);
+  const fp = blackFp(spell, prepared.edition);
+  if (!manual && fp && typeof fp.fp === "object" &&
+      (!Array.isArray(fpDice) || fpDice.length !== fp.fp.count || fpDice.some(die =>
+        !Number.isSafeInteger(die) || die < 1 || die > fp.fp.sides))) return magic;
+  if (!manual && prepared.edition?.embedded) {
+    const preview = castPreview(character, magic, spell, form, context);
+    const primary = percentileResult(preview.target, roll);
+    const nested = percentileResult(preview.embeddedTarget, embeddedRoll);
+    if (!preview.ready || primary === "invalid" || nested === "invalid") return magic;
+    if (primary !== "success" || nested !== "success") {
+      const critical = primary === "critical-failure" || nested === "critical-failure";
+      return { ...magic, castingLog: [...(magic.castingLog ?? []), {
+        id, spellId: spell.id, spellName: spell.name, form, roll, target: preview.target, recordedAt,
+        outcome: critical ? "critical-failure" : "failure", status: "pending",
+      }] };
+    }
+  }
   if (form === "sacred") {
     if (manual && !context.km) return magic;
     const preview = castPreview(character, magic, spell, form, context);
@@ -98,7 +191,7 @@ export function resolveCast(character, magic, spell, form, context, { id, roll, 
   if (!preview.ready) return magic;
   const outcome = percentileResult(preview.target, roll);
   if (outcome === "success") return logAcademicCasting(character, magic, prepared, context,
-    { id, roll, recordedAt, fpConfirmed: context.fpConfirmed });
+    { id, roll, recordedAt, fpConfirmed: context.fpConfirmed, damageDice: context.damageDice });
   if (outcome === "failure" || outcome === "critical-failure")
     return recordAcademicPendingFailure(character, magic, prepared, context, { id, roll, recordedAt });
   return magic;

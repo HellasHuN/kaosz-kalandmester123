@@ -28,7 +28,7 @@ function Header({ title, creation }) {
       <span className="kn-brand-emblem" aria-hidden="true">✧</span>
       <strong>KÁOSZ</strong>
       <span className="kn-brand-series">SZEREPJÁTÉK</span>
-      <small>KÁOSZ TESZT 1.2</small>
+      <small>KÁOSZ TESZT 1.3</small>
       <span className="kn-brand-tag kn-frame">Kalandmester Segítő Program</span>
     </div>
     <div className="kn-title kn-frame"><span aria-hidden="true">✦</span><h1>{title}</h1><span aria-hidden="true">✦</span></div>

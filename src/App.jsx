@@ -1,3 +1,4 @@
+import { withCastSettlement } from "./magic/castSettlement.js";
 import { catalog as equipmentCatalog, labels as equipmentLabels, readEquipment, validEquipmentStat, variableStats } from "./felszerelesSzerkesztes.js";
 import { approveCharacterOverrides } from "./characterOverrides.js";
 import { pageAncestryTheme } from "./teszt/ancestryTheme.js";
@@ -979,7 +980,7 @@ ancestry: JSON.parse(JSON.stringify(ancestry)),
       if (character.id !== characterId || character.playStatus !== "playing") return character;
       const magic = readMagic(character);
       const next = calculate(character, magic);
-      return next === magic ? character : { ...character, magic: next };
+      return withCastSettlement(character, magic, next);
     }));
   }
 
