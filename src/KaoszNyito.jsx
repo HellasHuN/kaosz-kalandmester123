@@ -1,3 +1,4 @@
+import { ClipboardList, Dices, Scale, Settings, Swords, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { maxHealth } from "./eletero.js";
 import { readMagic, magicLimits } from "./magiaSzabalyok.js";
@@ -22,16 +23,17 @@ function Button({ children, onClick, tone, icon, type = "button" }) {
   </button>;
 }
 
-function Header({ title, creation }) {
+function Header({ title, creation, children }) {
   return <header className={`kn-hero${creation ? " kn-hero-creation" : ""}`}>
     <div className="kn-brand">
-      <span className="kn-brand-emblem" aria-hidden="true">✧</span>
+      <span className="kn-brand-emblem" aria-hidden="true">{creation ? "✧" : <Scale />}</span>
       <strong>KÁOSZ</strong>
       <span className="kn-brand-series">SZEREPJÁTÉK</span>
-      <small>KÁOSZ TESZT 1.3</small>
+      <small>{creation ? "KÁOSZ TESZT 1.3" : "KÁOSZ TESZT 1.4"}</small>
       <span className="kn-brand-tag kn-frame">Kalandmester Segítő Program</span>
     </div>
     <div className="kn-title kn-frame"><span aria-hidden="true">✦</span><h1>{title}</h1><span aria-hidden="true">✦</span></div>
+    {children}
   </header>;
 }
 
@@ -93,8 +95,16 @@ export function MainMenu({ characters, viewMemory, saveView, onNew, onLoad, onEd
   const filtered = characters.filter((character) => matchesCharacter(character, query));
   const current = filtered.find(({ id }) => id === selection) ?? filtered[0];
 
-  return <div className="kn-screen">
-    <Header title="Főmenü" />
+  return <div className="kn-screen kn-home">
+    <Header title="Főmenü">
+      <nav className="kn-home-nav kn-frame" aria-label="Fő navigáció">
+        <Button icon={<Swords />} onClick={onNew}>Karakteralkotás</Button>
+        <Button icon={<Users />} onClick={() => document.getElementById("kn-saved").scrollIntoView()}>Mentett karakterek</Button>
+        {current && <Button icon={<ClipboardList />} onClick={() => document.getElementById("kn-preview").scrollIntoView()}>Karakterlap</Button>}
+        {onGM && <Button icon={<Dices />} onClick={onGM}>Kalandmester</Button>}
+        {onSettings && <Button icon={<Settings />} onClick={onSettings}>Beállítások</Button>}
+      </nav>
+    </Header>
     <div className="kn-menu">
       <section className="kn-list kn-frame" aria-labelledby="kn-saved">
         <div className="kn-list-heading"><h2 id="kn-saved">Mentett karakterek</h2><span>{characters.length}</span></div>
@@ -119,13 +129,9 @@ export function MainMenu({ characters, viewMemory, saveView, onNew, onLoad, onEd
       </section>
       <CharacterPreview character={current} onLoad={onLoad} onEdit={onEdit} onDelete={onDelete} />
     </div>
-    <nav className="kn-nav" aria-label="Fő navigáció">
+    <div className="kn-home-return">
       <Button icon="⌂" onClick={() => window.scrollTo(0, 0)}>Főmenü</Button>
-      <Button icon="✎" onClick={onNew}>Karakteralkotás</Button>
-      {current && <Button icon="♟" onClick={() => document.getElementById("kn-preview").scrollIntoView()}>Karakterlap</Button>}
-      {onGM && <Button onClick={onGM}>Kalandmester</Button>}
-      {onSettings && <Button onClick={onSettings}>Beállítások</Button>}
-    </nav>
+    </div>
   </div>;
 }
 

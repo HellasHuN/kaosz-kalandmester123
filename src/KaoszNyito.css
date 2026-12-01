@@ -267,3 +267,99 @@
   background: #0c131b;
   color: #fff0cd;
 }
+
+.kn-home .kn-hero {
+  --hero-art: url("/kaosz-nyito/volgy.webp");
+  gap: .75rem;
+  margin-inline: 0;
+  padding: clamp(8rem, 27vw, 15rem) .75rem 1.5rem;
+  border: 1px solid #8e6534;
+  border-radius: 1.25rem;
+  background:
+    linear-gradient(180deg, transparent 12%, #090b10bc 44%, #0a0c11 94%),
+    var(--hero-art) center top / min(100%, 40rem) auto no-repeat,
+    radial-gradient(ellipse at 50% 10%, #332316, #090d13 72%);
+  box-shadow: inset 0 0 0 3px #110c07, 0 .45rem 1.5rem #0009;
+}
+
+.kn-home .kn-brand { margin: 0; }
+.kn-home .kn-brand-emblem {
+  position: static;
+  transform: none;
+  line-height: 1;
+  font-size: 0;
+}
+.kn-home .kn-brand-emblem svg {
+  width: clamp(2.35rem, 8vw, 3.65rem);
+  height: auto;
+  filter: drop-shadow(0 1px 5px #090300) drop-shadow(0 0 7px #c58938);
+}
+.kn-home .kn-brand small {
+  padding: .18rem .9rem;
+  color: #ffdfa2;
+  background: #441711;
+  border: 3px double #c58b3a;
+  border-radius: .55rem .18rem;
+  letter-spacing: .07em;
+}
+.kn-home .kn-brand-tag {
+  padding: .35rem .2rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: 0 2px 3px #000;
+}
+.kn-home .kn-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.kn-home-nav {
+  position: relative;
+  display: grid;
+  width: min(100%, 23rem);
+  gap: .37rem;
+  padding: .9rem clamp(.55rem, 4vw, 1.3rem);
+  background: linear-gradient(135deg, #332519, #0d0e10 56%, #271b13);
+}
+.kn-home-nav::before,
+.kn-home-nav::after {
+  content: "✦" / "";
+  position: absolute;
+  left: 50%;
+  translate: -50% -50%;
+  color: #ffcf74;
+  text-shadow: 0 0 .6rem #fb8e22;
+  pointer-events: none;
+}
+.kn-home-nav::before { top: 0; }
+.kn-home-nav::after { top: 100%; }
+.kn-home-nav .kn-button {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  text-align: left;
+  min-height: 44px;
+  padding-inline: clamp(.55rem, 4vw, 1.65rem);
+}
+.kn-home-nav .kn-icon { display: grid; place-items: center; }
+.kn-home-nav .kn-icon svg { width: 1.2em; height: 1.2em; }
+.kn-home-nav .kn-button:first-child {
+  background: linear-gradient(#684019, #321b0d 62%, #59360e);
+  border-color: #efbd56;
+  box-shadow: inset 0 0 0 3px #301906, inset 0 0 0 4px #a36723, 0 0 .65rem #d98b2f80;
+}
+.kn-home-return { display: flex; justify-content: center; margin-top: .85rem; }
+
+@media (min-width: 52rem) {
+  .kn-home .kn-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 23rem);
+    align-items: end;
+    padding-inline: clamp(1.5rem, 5vw, 4rem);
+  }
+}
