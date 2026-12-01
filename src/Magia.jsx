@@ -48,6 +48,7 @@ const independentCodex = "Kódexfüggetlen";
 const independentSpells = spells.filter(spell => spell.codex === independentCodex);
 const scarletCodex = "Skarlát";
 const azureCodex = "Azúr";
+const emeraldCodex = "Smaragd";
 const scarletSpells = spells.filter(spell => spell.codex === scarletCodex);
 const catalogTypes = entries => [...new Set(entries.map(spell => spell.type))].sort((a, b) => a.localeCompare(b, "hu"));
 const independentTypes = catalogTypes(independentSpells);
@@ -56,12 +57,13 @@ const azureTypes = catalogTypes(azureSpells);
 
 
 function hasSpellArtwork(spell) {
-  return spell.codex === independentCodex || spell.codex === scarletCodex || spell.codex === azureCodex;
+  return spell.codex === independentCodex || spell.codex === scarletCodex || spell.codex === azureCodex || spell.codex === emeraldCodex;
 }
 
 function spellArtwork(spell) {
   const folder = spell.codex === azureCodex ? "magic-azure"
-    : spell.codex === scarletCodex ? "magic-scarlet" : "magic-independent";
+    : spell.codex === scarletCodex ? "magic-scarlet"
+    : spell.codex === emeraldCodex ? "magic-emerald" : "magic-independent";
   return `${import.meta.env.BASE_URL}${folder}/${spell.id.slice("official:".length)}.webp`;
 }
 
@@ -546,7 +548,7 @@ export default function Magia({ character, onSave, ref, kmMode = false, onCast }
             return <li key={key}>
               <button type="button" aria-pressed={active} aria-label={`${spell.name} kiválasztása`}
                 onClick={() => setSelectedSpell(active ? null : key)}>
-                {illustrated ? <img className="independent-icon" src={spellArtwork(spell)} alt="" width="46" height="46" loading="lazy" />
+                {illustrated || spell.codex === emeraldCodex ? <img className="independent-icon" src={spellArtwork(spell)} alt="" width="46" height="46" loading="lazy" />
                   : <Icon aria-hidden="true" size={23} />}
                 <span><strong>{spell.name}</strong><small data-codex={form === "academic" ? spell.codex : undefined}>
                   {illustrated ? (access.recorded ? "Ismert · " : "") + spell.type
