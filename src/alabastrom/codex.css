@@ -139,3 +139,7 @@
 .air-codex .air-spells button { height: 100%; min-height: 0; padding: .2rem .45rem; line-height: 1.1; }
 .air-codex .air-spells .air-art { width: 2.1rem; }
 .air-codex .air-spells button > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+.mw[data-codex-view="Kódexfüggetlen"] .air-codex {
+  background: linear-gradient(155deg, #211b17a8, #130f0be8 65%), var(--book-backdrop) center top / cover no-repeat, #211b17;
+}

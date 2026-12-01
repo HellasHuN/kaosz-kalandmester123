@@ -100,7 +100,7 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
         <section className="kaosz-learned"><header><h2>Elsajátított jártasságok</h2><span>Összesen {acquired.length} jártasság</span></header>
         <div className="skills-reference-scroll parchment-scroll creation-skill-table" role="region" aria-label="Elsajátított jártasságok listája" tabIndex={0}>
           <table role="table">
-            <thead role="rowgroup" className="parchment-heading"><tr role="row"><th scope="col" role="columnheader">Jártasság</th><th scope="col" role="columnheader">Szint</th><th scope="col" role="columnheader">Kifizetett Jp</th></tr></thead>
+            <thead role="rowgroup" className="parchment-heading"><tr role="row"><th scope="col" role="columnheader">Jártasság</th><th scope="col" role="columnheader">Szint</th><th scope="col" role="columnheader">Fejlesztés</th><th scope="col" role="columnheader" className="table-note-heading">Megjegyzés</th></tr></thead>
             <tbody role="rowgroup">
               {acquired.map(([name, level]) => {
                 const editable = creationSkillNames.includes(name) && !character.skillTraining?.[name];
@@ -115,7 +115,14 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
                 <Fragment key={name}><tr role="row">
                   <th scope="row" role="rowheader"><button type="button" className="creation-skill-name" aria-expanded={expandedSkill === name}
                     onClick={() => { setExpandedSkill(expandedSkill === name ? null : name); setMessage(""); }}><span className="kaosz-skill-art" aria-hidden="true" style={{ backgroundPosition: `${skillEntry(name).tile % 4 * 100 / 3}% ${Math.floor(skillEntry(name).tile / 4) * 100 / 3}%` }} />{name}</button>
-                    <details className="creation-skill-details"><summary>Részletek</summary>{scope && <small> ({scope})</small>}
+                    </th>
+                  <td role="cell" data-label="Szint"><b className="skill-rank">{level}</b></td>
+                  <td role="cell" data-label="Fejlesztés">{character.skillTraining?.[name] ? <b className="skill-training">⌛ {character.skillTraining[name].level}. szint</b>
+                    : editable && levelsFor(name, level).includes(level + 1) ? `→ ${level + 1}. szint` : "—"}</td>
+                  <td role="cell" className="creation-skill-note" data-label="Megjegyzés">{character.skillNotes?.[name] || "—"}</td>
+                </tr>
+                {expandedSkill === name && <tr className="creation-skill-expanded"><td colSpan={4}>
+                  <div className="creation-skill-details">{scope && <small> ({scope})</small>}
                     {relatedAttribute(name) && <small>{relatedAttribute(name)}</small>}
                     {legacyTheoryNames.has(name) && <small>Korábbi Mágiaelmélet-rekord</small>}
                     {name === academicUse && <AkademikusKodexValaszto specialization={pendingCodex === null ? character.magic?.academicSpecialization : { codex: pendingCodex }}
@@ -132,12 +139,8 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
                       <option value="">Szakosodás pontosítása</option>
                       {refinements.map((key) => <option key={key}>{key}</option>)}
                     </select>}
-                    </details>
-                  </th>
-                  <td role="cell" data-label="Szint">{level}</td>
-                  <td role="cell" data-label="Kifizetett Jp">{costs.skillJpPaid[name] ?? "—"}{costs.estimatedSkillJp.includes(name) && <small>Hiányos előzmény</small>}</td>
-                </tr>
-                {expandedSkill === name && <tr><td colSpan={3}>
+                    <p>Kifizetett Jp: {costs.skillJpPaid[name] ?? "—"}{costs.estimatedSkillJp.includes(name) && <small>Hiányos előzmény</small>}</p>
+                  </div>
                   {editable ? <div className="creation-skill-controls">
                     <label>Jártasságszint <select aria-label={`${name} szintje`} value={level}
                       onChange={event => change(name, Number(event.target.value))}>
@@ -148,8 +151,8 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
                 </td></tr>}</Fragment>
               ); })}
               {racialWeapon && <tr role="row"><th scope="row" role="rowheader">{racialWeapon.name}<small>Rátermettség · Faji szakosodás</small></th>
-                <td role="cell" data-label="Szint">Támadás {racialWeapon.attack} · Védekezés {racialWeapon.defense}</td><td role="cell" data-label="Kifizetett Jp">{costs.specializationJp}</td></tr>}
-              {!racialWeapon && !acquired.length && <tr role="row"><td role="cell" colSpan={3}>Nincs felvett jártasság.</td></tr>}
+                <td role="cell" data-label="Szint">Támadás {racialWeapon.attack} · Védekezés {racialWeapon.defense}</td><td role="cell" colSpan={2}>{costs.specializationJp} Jp</td></tr>}
+              {!racialWeapon && !acquired.length && <tr role="row"><td role="cell" colSpan={4}>Nincs felvett jártasság.</td></tr>}
             </tbody>
           </table>
         </div>

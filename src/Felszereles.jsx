@@ -182,8 +182,7 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
           if (details) details.open = !details.open;
         }}>
           <Art kind={item?.kind} itemId={item?.id} />
-          <span><strong>{item?.name ?? row.catalogId} {row.equipped && <b className="eq-star" aria-label="Viselt">★</b>}</strong>
-            <small>{categoryNames[item?.kind] ?? "Régi bejegyzés"}</small></span>
+          <span>{item?.name ?? row.catalogId}</span>
         </button>
         <span className="eq-quantity">× {row.quantity}</span>
         <span className="eq-row-weight">{massText(weight)}{weight != null && Number(row.quantity) > 1 && <small>{massText(weight * Number(row.quantity))} összesen</small>}</span>
@@ -289,15 +288,15 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
       <header className="eq-dialog-header"><h2>{panel?.type === "item" ? selectedItem?.name ?? selected?.catalogId :
         ({ catalog: "Felszereléskódex", help: "Felszerelés súgó", armor: "Páncélzat és testzónák", weight: "Terhelés és gyorsaság", remove: "Tárgy eltávolítása" })[panel?.type]}</h2>
         <form method="dialog"><button aria-label="Panel bezárása">×</button></form></header>
-      {panel?.type === "catalog" && <>
-        <label className="eq-filter">Keresés a felszereléskatalógusban
+      {panel?.type === "catalog" && <div className="eq-catalog-pane">
+        <label>Keresés a felszereléskatalógusban
           <input type="search" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} />
         </label>
         {!catalogResults.length && <p className="eq-empty" role="status">Nincs találat.</p>}
         <ul className="eq-catalog">
         {catalogResults.map(({ catalogId }) => catalog.get(catalogId)).map(item => <li key={item.id}><button type="button" onClick={() => openPanel({ type: "item", catalogId: item.id })}>
           <Art kind={item.kind} itemId={item.id} /><span>{item.name}<small>{categoryNames[item.kind]}</small></span></button></li>)}
-      </ul></>}
+      </ul></div>}
       {panel?.type === "item" && <div className="eq-detail">
         <Art kind={selectedItem?.kind} itemId={selectedItem?.id} />
         <dl>

@@ -67,6 +67,7 @@ async function verify(browser, width, height) {
   await scrollList(skillsList);
   await screenshot("01-jartassagok", skillsList);
   const skill = skillsList.locator("button.kaosz-row").filter({ hasText: "Atlétika" });
+  assert.equal(await skill.evaluate(node => getComputedStyle(node).borderImageSource), "none");
   await skill.click();
   assert.equal(await skill.getAttribute("aria-expanded"), "true");
   await button("Jártasságkatalógus").click();
@@ -88,8 +89,27 @@ async function verify(browser, width, height) {
   assert.equal(await item.getAttribute("open"), "");
   assert.ok(await fit());
 
+  await button("Felszereléskatalógus").click();
+  await button("Felszereléskódex megnyitása").click();
+  const catalogDialog = page.getByRole("dialog", { name: "Felszerelés panel" });
+  const catalogList = catalogDialog.locator(".eq-catalog");
+  assert.ok(await catalogList.evaluate(node => node.scrollHeight > node.clientHeight));
+  if (mobile) assert.equal(await catalogList.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 1);
+  assert.equal(await catalogList.locator("button").first().evaluate(node => getComputedStyle(node).borderImageSource), "none");
+  await screenshot("02b-felszereleskatalogus", catalogDialog);
+  await catalogDialog.getByRole("searchbox").fill("mellvert");
+  await catalogDialog.getByRole("button", { name: /^Mellvért/ }).click();
+  await catalogDialog.getByRole("heading", { name: "Mellvért (fém)" }).waitFor();
+  await catalogDialog.getByLabel("Panel bezárása").click();
+
   await button("Mágia", nav).click();
   const strip = page.getByRole("navigation", { name: "Kódexek" });
+  assert.ok(await strip.evaluate(node => node.scrollWidth > node.clientWidth));
+  assert.ok(await strip.locator(".mw-codex-label").evaluateAll(labels => labels.every(label => {
+    const rect = label.getBoundingClientRect();
+    const box = label.closest("button").getBoundingClientRect();
+    return label.scrollWidth <= label.clientWidth + 1 && rect.left >= box.left && rect.right <= box.right;
+  })));
   for (const [index, name] of codices.entries()) {
     await button(name, strip).click();
     const list = page.getByRole("list", { name: "Varázslatok", exact: true });
@@ -99,6 +119,13 @@ async function verify(browser, width, height) {
     await list.locator("button").first().click();
     if (!index) await page.locator(".mw-selected-detail").waitFor();
     else await page.locator(".air-details").waitFor();
+    if (name === "Kódexfüggetlen") {
+      const backgrounds = await page.locator(".air-codex").evaluate(node => [node, node.querySelector(".air-mast")]
+        .map(part => getComputedStyle(part).backgroundImage.match(/url\("([^"]+)"\)/)?.[1]));
+      assert.ok(backgrounds[0] && backgrounds[1] && backgrounds[0] !== backgrounds[1]);
+      for (const source of backgrounds) assert.ok((await page.request.get(source)).ok(), source);
+      await screenshot("03b-kodexfuggetlen-fejlec", page.locator(".air-mast"));
+    }
     assert.ok(await fit(), name);
     await screenshot(`03-${String(index).padStart(2, "0")}-${name}`, list);
   }

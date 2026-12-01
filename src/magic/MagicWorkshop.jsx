@@ -1,3 +1,5 @@
+import independentCover from "./independent-assets/sigil-vault.webp";
+import independentBackdrop from "./independent-ui/vault.webp";
 import { editionFields } from "./editionParameters.js";
 import { airSpellsById } from "../alabastrom/rules.js";
 import { BookOpen, Droplets, Flame, Gem, Hourglass, Leaf, Mountain, Skull, Sun } from "lucide-react";
@@ -63,7 +65,7 @@ function CodexStrip({ codex, onChange }) {
   return <nav ref={strip} className="mw-codices" aria-label="Kódexek">
     {codexOrder.map((name, index) => <button type="button" key={name} aria-pressed={codex === name}
       style={{ "--codex-color": colors[index] }} onClick={() => onChange(name)}>
-      <span className="mw-book-icon" aria-hidden="true"><i /><i /></span>{name}
+      <span className="mw-book-icon" aria-hidden="true"><i /><i /></span><span className="mw-codex-label">{name}</span>
     </button>)}
   </nav>;
 }
@@ -260,9 +262,11 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
   const ownView = codex !== codexOrder[0];
   const airView = codex === "Alabástrom";
   const edition = editionThemes[codex];
-  const cover = edition && codexArt(codex);
+  const independent = codex === "Kódexfüggetlen";
+  const cover = independent ? independentCover : edition && codexArt(codex);
   const theme = edition && { "--book-accent": edition[2], "--book-shadow": edition[3],
-    "--book-cover": cover ? `url("${cover}")` : undefined };
+    "--book-cover": cover ? `url("${cover}")` : undefined,
+    "--book-backdrop": independent ? `url("${independentBackdrop}")` : undefined };
   const [form, setForm] = useState("academic");
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");

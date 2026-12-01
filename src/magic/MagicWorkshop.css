@@ -328,3 +328,9 @@ body:has(.mw) {
 .mw .mw-spells .mw-row { height: 100%; min-height: 0; padding-block: .2rem; }
 .mw .mw-spells .mw-row-name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .mw-selected-detail { margin-top: .65rem; min-width: 0; }
+
+.mw-codices button { flex-basis: 7rem; min-width: 0; text-align: center; grid-template-columns: minmax(0, 1fr); }
+.mw-codex-label { max-width: 100%; overflow-wrap: normal; word-break: normal; hyphens: auto; }
+@media (max-width: 600px) {
+  .mw-codices button { flex-basis: 6.35rem; padding-inline: .35rem; font-size: .76rem; }
+}
