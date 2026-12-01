@@ -1,4 +1,4 @@
-import { catalog, readEquipment, validEquipmentStat, validQuantity } from "../felszerelesSzerkesztes.js";
+import { catalog, formatStat, labels, readEquipment, validEquipmentStat, validQuantity } from "../felszerelesSzerkesztes.js";
 
 const fold = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("hu");
 
@@ -57,9 +57,9 @@ export function validateEntry(entry, { kmMode = false, previous } = {}) {
   for (const [key, range] of Object.entries(stats)) {
     if (!Array.isArray(range)) continue;
     const value = entry.values?.[key];
-    if (value == null || value === "") return "Add meg a tárgy minden pontosítandó értékét.";
+    if (value == null || value === "") return `Add meg ezt az értéket: ${labels[key] ?? key}.`;
     if (value === previous?.values?.[key] || (kmMode && Number.isFinite(Number(value)))) continue;
-    if (!validEquipmentStat(key, value, ...range)) return "Az érték kívül esik a katalógusban megadott tartományon.";
+    if (!validEquipmentStat(key, value, ...range)) return `${labels[key] ?? key}: a megengedett tartomány ${range.map(formatStat).join("–")}.`;
   }
   return "";
 }

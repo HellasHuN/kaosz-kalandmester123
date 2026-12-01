@@ -26,6 +26,27 @@ async function verify(browser, width, height) {
     await fs.mkdir(directory, { recursive: true });
     await (element ?? page).screenshot({ path: path.join(directory, name + ".png"), animations: "disabled" });
   };
+  async function showEquipmentMetrics() {
+    if (!await page.locator(".eq-metrics").count()) await page.getByRole("button", { name: "Felszereléskatalógus" }).click();
+  }
+  async function addEquipment(note) {
+    await button("+ Új felszerelés").click();
+    const dialog = page.getByRole("dialog", { name: "Felszerelés panel" });
+    await dialog.getByRole("searchbox").fill("mellvert");
+    await dialog.getByRole("button", { name: /^Mellvért/ }).click();
+    await dialog.getByRole("spinbutton", { name: /Mennyiség/ }).fill("2");
+    await dialog.getByRole("button", { name: "+ Hozzáadás", exact: true }).click();
+    await dialog.getByRole("alert").filter({ hasText: /GyM/ }).waitFor();
+    await dialog.getByRole("spinbutton", { name: /GyM/ }).fill("3");
+    await dialog.getByRole("spinbutton", { name: /Vértszint/ }).fill("6");
+    await dialog.getByRole("spinbutton", { name: /Tömeg/ }).fill("4");
+    await dialog.getByLabel("Megjegyzés").fill(note);
+    await dialog.getByRole("button", { name: "+ Hozzáadás", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    await page.getByRole("region", { name: "Hordozott tárgyak listája" }).locator(".table-note").filter({ hasText: note }).waitFor();
+    await showEquipmentMetrics();
+    await page.locator(".eq-metrics").getByText(/8 kg/).waitFor();
+  }
   await page.goto(url);
   await page.evaluate(characters => localStorage.setItem("kaosz-karakterek", JSON.stringify(characters)), fixture);
   await page.reload();
@@ -72,9 +93,30 @@ async function verify(browser, width, height) {
   await page.getByLabel("Előny hozzáadása", { exact: true }).selectOption("Éber alvás");
   await page.getByLabel("Éber alvás eltávolítása").waitFor();
   await shot("03b-elonyok-hatranyok", page.locator("details").filter({ has: page.getByText("Előnyök és hátrányok szerkesztése", { exact: true }) }));
+  const creationNav = page.getByRole("navigation", { name: "A karakteralkotás részei" });
+  await button("Jártasságok", creationNav).click();
+  await button("+ Új jártasság").click();
+  const creationSkills = page.locator(".creation-skills");
+  await creationSkills.getByRole("searchbox").fill("Úszás");
+  await button("Úszás", creationSkills).click();
+  await creationSkills.getByLabel("Választott szint").selectOption("2");
+  const beforeCreationJp = Number(await creationSkills.locator(".creation-skill-balance strong").innerText());
+  const price = Number((await creationSkills.locator(".creation-skill-pending p").innerText()).match(/(\d+) Jp/)[1]);
+  await button("Hozzáadás", creationSkills).click();
+  const afterCreationJp = beforeCreationJp - price;
+  assert.equal(Number(await creationSkills.locator(".creation-skill-balance strong").innerText()), afterCreationJp);
+  await button("Úszás", creationSkills).click();
+  await creationSkills.getByLabel("Úszás szintje").waitFor();
+  await button("Felszerelés", creationNav).click();
+  await addEquipment("Alkotási próba");
+  await page.reload();
+  await page.getByRole("region", { name: "Hordozott tárgyak listája" }).locator(".table-note").filter({ hasText: "Alkotási próba" }).waitFor();
   await button("KARAKTER MENTÉSE").click();
   const created = (await page.evaluate(() => JSON.parse(localStorage.getItem("kaosz-karakterek"))))
     .find(record => record.name === "Új karakterpróba");
+  assert.equal(created.skills.Úszás, 2);
+  assert.equal(created.jp, afterCreationJp);
+  assert.equal(created.equipment.items.find(item => item.note === "Alkotási próba").values.massKg, 4);
   assert.equal(created.profile.birthplace, "Kőhíd");
   assert.equal(created.profile.origin, "Hegyi család");
   assert.ok(created.advantages.includes("Éber alvás"));
@@ -99,7 +141,9 @@ async function verify(browser, width, height) {
   assert.equal(await page.locator(".general-hero").count(), 0);
   await page.getByRole("heading", { name: "Jártasságfejlesztés" }).waitFor();
   await shot("05-jartassagok");
+  assert.equal(await button("+ Új jártasság").isDisabled(), true);
   await button("Szerkesztés").click();
+  await button("+ Új jártasság").click();
   await page.getByLabel("Jártasság keresése").fill("Úszás");
   await button("Úszás").click();
   await page.getByRole("button", { name: /Hozzáadás/ }).first().click();
@@ -136,6 +180,7 @@ async function verify(browser, width, height) {
   await button("Véglegesítés").click();
   await button("Felszerelés", navigation).click();
   await page.getByRole("region", { name: "Felszerelés kezelése" }).waitFor();
+  await showEquipmentMetrics();
   if (width === 390) {
     const positions = await page.locator(".eq-metrics > *").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
     assert.equal(new Set(positions).size, 4);
@@ -145,12 +190,20 @@ async function verify(browser, width, height) {
   await page.getByRole("button", { name: /Mellkas ·/ }).waitFor();
   await page.keyboard.press("Escape");
   await shot("06-felszereles");
+  assert.equal(await button("+ Új felszerelés").isDisabled(), true);
   await button("Szerkesztés").click();
-  await button("+ Új tárgy").click();
-  await page.getByLabel("Tárgy").selectOption("jidori-csillag");
-  await button("+ Hozzáadás").click();
+  await addEquipment("Játék közbeni próba");
+  await page.getByRole("region", { name: "Hordozott tárgyak listája" }).getByRole("button", { name: /^Mellvért/ }).click();
+  await button("Adatlap és műveletek").click();
+  await button("Használatba vétel").click();
+  await page.getByLabel("Panel bezárása").click();
+  await page.locator(".eq-metrics").getByText(/1\/11 zóna/).waitFor();
   await button("Véglegesítés").click();
-  assert.ok((await roster())[0].equipment.items.some(item => item.catalogId === "jidori-csillag"));
+  assert.ok((await roster())[0].equipment.items.some(item => item.catalogId === "mellvert" && item.quantity === 2));
+  await page.reload();
+  await page.getByRole("region", { name: "Viselt tárgyak listája" }).locator(".table-note").filter({ hasText: "Játék közbeni próba" }).waitFor();
+  await showEquipmentMetrics();
+  await page.locator(".eq-metrics").getByText(/8 kg/).waitFor();
   await button("Mágia", navigation).click();
   const codices = page.getByRole("navigation", { name: "Kódexek" });
   assert.equal(await button("Összesített kódex", codices).getAttribute("aria-pressed"), "true");

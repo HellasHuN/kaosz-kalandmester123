@@ -1,7 +1,7 @@
 import { rememberViewValue } from "./teszt/useApplicationNavigation.js";
 import { devotionSkill } from "./elhivatottsag.js";
 import ElhivatottsagValaszto from "./ElhivatottsagValaszto.jsx";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { skillPrices } from "./jpSzamitas.js";
 import { relatedAttribute } from "./jartassagFejlesztes.js";
 import { creationSkillLimit, creationSkillNames, quoteCreationSkill } from "./alkotasiJartassagok.js";
@@ -9,11 +9,12 @@ import { skillEntry } from "./jartassagKatalogus.js";
 import KepzesiCsomagValaszto from "./KepzesiCsomagValaszto.jsx";
 import { academicUse, generalTheory, legacyTheoryNames, legacyTheoryRank } from "./teszt/academic.js";
 import AkademikusKodexValaszto from "./AkademikusKodexValaszto.jsx";
-import { artSkillName, genericSpecializations, hasWeaponFoundation, racialWeaponTraining, specialization,
+import { artSkillName, genericSpecializations, racialWeaponTraining, specialization,
   specializationLearningRank, specializationRefinementOptions } from "./jartassagSzakosodasok.js";
 import "./Jartassagok.css";
 
 export default function AlkotasiJartassagok({ character, budget, costs, grants, racialGrants, trainingGrants, original, onChange, onClarify, onPackageChange, onAcademicCodex, viewMemory, catalogOpen = true }) {
+  const [expandedSkill, setExpandedSkill] = useState(null);
   const [pendingCodex, setPendingCodex] = useState(null);
   const [query, updateQuery] = useState(viewMemory?.creationSkillsQuery ?? "");
   const setQuery = rememberViewValue(viewMemory, "creationSkillsQuery", updateQuery);
@@ -24,7 +25,7 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
   const choices = search ? creationSkillNames.filter((name) =>
     name.toLocaleLowerCase("hu").includes(search) &&
     !Object.hasOwn(character.skills, name) && !character.skillTraining?.[name] &&
-    levelsFor(name).length > 0 && hasWeaponFoundation(character, specialization(name)) &&
+
     !(specialization(name)?.base === "Fegyverforgatás" && !specialization(name).branch &&
       racialWeapon?.id === specialization(name).id) &&
     !(character.skills.Művészet && character.race === "Elf" && character.subrace === "Erdei elf" &&
@@ -33,7 +34,7 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
 
   const acquired = Object.entries(character.skills).filter(([name]) => name !== devotionSkill).sort(([a], [b]) => a.localeCompare(b, "hu"));
   const pendingLevels = pending && levelsFor(pending.name);
-  const pendingPrice = pending && quoteCreationSkill(character, budget, pending.name, pending.level, original).cost;
+  const pendingQuote = pending && quoteCreationSkill(character, budget, pending.name, pending.level, original);
 
   function levelsFor(name, current) {
     const theoryFloor = name === generalTheory ? legacyTheoryRank(character.skills) + 1 : 1;
@@ -44,7 +45,7 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
   }
 
   function select(name) {
-    setPending({ name, level: levelsFor(name)[0] });
+    setPending({ name, level: levelsFor(name)[0] ?? 1 });
     setQuery("");
     setMessage("");
   }
@@ -84,12 +85,13 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
               setPending({ ...pending, level: Number(event.target.value) });
               setMessage("");
             }}>
-              {pendingLevels.map((level) => <option key={level} value={level}>{level}. szint</option>)}
+              {(pendingLevels.length ? pendingLevels : [pending.level]).map((level) => <option key={level} value={level}>{level}. szint</option>)}
             </select>
           </label>
-          <p aria-live="polite">Költség <strong>{pendingPrice == null ? "—" : `${pendingPrice} Jp`}</strong></p>
+          <p aria-live="polite">Költség <strong>{pendingQuote.cost == null ? "—" : `${pendingQuote.cost} Jp`}</strong></p>
+          {pendingQuote.error && <p role="status">{pendingQuote.error}</p>}
           <div className="creation-skill-controls">
-            <button type="button" onClick={add}>Hozzáadás</button>
+            <button type="button" disabled={Boolean(pendingQuote.error)} onClick={add}>Hozzáadás</button>
             <button type="button" onClick={() => { setPending(null); setMessage(""); }}>Mégse</button>
           </div>
         </section>}
@@ -110,8 +112,9 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
                       racial?.weaponType !== "Közelharci fegyver" ? racial?.weaponType : item?.group;
                 const refinements = genericSpecializations.has(name) ? specializationRefinementOptions(character, name) : [];
                 return (
-                <tr role="row" key={name}>
-                  <th scope="row" role="rowheader"><span className="creation-skill-name"><span className="kaosz-skill-art" aria-hidden="true" style={{ backgroundPosition: `${skillEntry(name).tile % 4 * 100 / 3}% ${Math.floor(skillEntry(name).tile / 4) * 100 / 3}%` }} />{name}</span>
+                <Fragment key={name}><tr role="row">
+                  <th scope="row" role="rowheader"><button type="button" className="creation-skill-name" aria-expanded={expandedSkill === name}
+                    onClick={() => { setExpandedSkill(expandedSkill === name ? null : name); setMessage(""); }}><span className="kaosz-skill-art" aria-hidden="true" style={{ backgroundPosition: `${skillEntry(name).tile % 4 * 100 / 3}% ${Math.floor(skillEntry(name).tile / 4) * 100 / 3}%` }} />{name}</button>
                     <details className="creation-skill-details"><summary>Részletek</summary>{scope && <small> ({scope})</small>}
                     {relatedAttribute(name) && <small>{relatedAttribute(name)}</small>}
                     {legacyTheoryNames.has(name) && <small>Korábbi Mágiaelmélet-rekord</small>}
@@ -131,14 +134,18 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
                     </select>}
                     </details>
                   </th>
-                  <td role="cell" data-label="Szint">{editable ? <><select aria-label={`${name} szintje`} value={level}
-                    onChange={(event) => change(name, Number(event.target.value))}>
-                    {levelsFor(name, level).map((option) => <option key={option}>{option}</option>)}
-                  </select></> : level}</td>
-                  <td role="cell" data-label="Kifizetett Jp">{costs.skillJpPaid[name] ?? "—"}{costs.estimatedSkillJp.includes(name) && <small>Hiányos előzmény</small>}
-                    {!grants[name] && editable && <button type="button" aria-label={`${name} törlése`} onClick={() => change(name, 0)}>×</button>}
-                  </td>
+                  <td role="cell" data-label="Szint">{level}</td>
+                  <td role="cell" data-label="Kifizetett Jp">{costs.skillJpPaid[name] ?? "—"}{costs.estimatedSkillJp.includes(name) && <small>Hiányos előzmény</small>}</td>
                 </tr>
+                {expandedSkill === name && <tr><td colSpan={3}>
+                  {editable ? <div className="creation-skill-controls">
+                    <label>Jártasságszint <select aria-label={`${name} szintje`} value={level}
+                      onChange={event => change(name, Number(event.target.value))}>
+                      {levelsFor(name, level).map(option => <option key={option}>{option}</option>)}
+                    </select></label>
+                    {!grants[name] && <button type="button" aria-label={`${name} törlése`} onClick={() => change(name, 0)}>×</button>}
+                  </div> : <p>{character.skillTraining?.[name] ? "A folyamatban lévő képzés miatt itt nem módosítható." : "Ennek a jártasságnak a szintje nem módosítható a karakteralkotásban."}</p>}
+                </td></tr>}</Fragment>
               ); })}
               {racialWeapon && <tr role="row"><th scope="row" role="rowheader">{racialWeapon.name}<small>Rátermettség · Faji szakosodás</small></th>
                 <td role="cell" data-label="Szint">Támadás {racialWeapon.attack} · Védekezés {racialWeapon.defense}</td><td role="cell" data-label="Kifizetett Jp">{costs.specializationJp}</td></tr>}

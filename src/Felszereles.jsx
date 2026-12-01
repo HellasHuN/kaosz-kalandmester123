@@ -34,6 +34,7 @@ function Heading({ icon, title, children }) {
 export default function Felszereles({ character, onSave, ref, onNavigate, managedEditing = false, kmMode = false, creation = false, viewMemory, saveView }) {
   const [draft, setDraft] = useState(() => viewMemory?.equipmentDraft ?? (creation ? { ...character.equipment, notes: character.equipment?.notes ?? "", items: inventoryRows(character.equipment) } : null));
 
+  const [catalogSearch, setCatalogSearch] = useState("");
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("all");
   const [possession, setPossession] = useState("all");
@@ -65,11 +66,19 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
   const selected = rows.find(row => row.id === panel?.id);
   const selectedItem = catalog.get(selected?.catalogId ?? panel?.catalogId);
   const formItem = catalog.get(form?.catalogId);
+  const addingFromCatalog = panel?.type === "item" && !selected && Boolean(selectedItem);
+  const catalogResults = panel?.type === "catalog"
+    ? filterRows(felszereles.map(item => ({ catalogId: item.id })), catalogSearch, "all", "all", "name") : [];
   const knownMass = `${mass.incomplete ? "≥ " : ""}${massText(mass.total)}`;
   const covered = zoneNames.filter(zone => defense.protection[zone].covered).length;
 
   function openPanel(next) {
-    setPanel(next);
+    const entryForm = next.type === "item" && Boolean(next.catalogId) && editing && !form;
+    if (entryForm) {
+      setForm({ catalogId: next.catalogId, quantity: 1, values: {}, equipped: false });
+      setError("");
+    }
+    setPanel({ ...next, entryForm });
     if (!dialog.current.open) dialog.current.showModal();
   }
 
@@ -98,7 +107,15 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
   useImperativeHandle(ref, () => ({ start, save, cancel }));
 
   function replaceItems(items) {
-    setDraft({ ...draft, items });
+    const next = { ...draft, items };
+    if (creation && onSave(character, next, { kmMode }) === false) return;
+    setDraft(next);
+  }
+
+  function openCatalog() {
+    setCatalogSearch("");
+    setError("");
+    openPanel({ type: "catalog" });
   }
 
   function editRow(row) {
@@ -110,7 +127,10 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
 
   function submitEntry(event) {
     event.preventDefault();
-    if (!editing || !form?.catalogId) return;
+    if (!editing || !form?.catalogId || (!catalog.has(form.catalogId) && !form.id)) {
+      setError(editing ? "Válassz felszerelést a katalógusból." : "A módosításhoz kapcsold be a Szerkesztést.");
+      return;
+    }
     const previous = originalRows.find(row => row.id === form.id);
     const problem = validateEntry(form, { kmMode, previous: character.gmOverrides ? previous : undefined });
     setError(problem);
@@ -118,6 +138,33 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
     const row = { ...form, quantity: Number(form.quantity), id: form.id ?? crypto.randomUUID() };
     replaceItems(form.id == null ? [...rows, row] : rows.map(item => item.id === form.id ? row : item));
     setForm(null);
+    if (panel?.entryForm) dialog.current.close();
+  }
+
+  function renderEntryForm(inCatalog = false) {
+    return <form className="eq-form" noValidate onSubmit={submitEntry}>
+      {!inCatalog && <label>Tárgy <select required disabled={form.id != null} value={form.catalogId}
+        onChange={event => setForm({ ...form, catalogId: event.target.value, values: {} })}>
+        <option value="">Válassz a katalógusból</option>
+        {form.catalogId && !formItem && <option value={form.catalogId}>{form.catalogId}</option>}
+        {Object.entries(felszerelesTipusok).map(([key, label]) => <optgroup key={key} label={label}>
+          {felszereles.filter(item => item.kind === key).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </optgroup>)}
+      </select></label>}
+      <label>Mennyiség <span className="eq-stepper">
+        <button type="button" aria-label="Mennyiség csökkentése" disabled={Number(form.quantity) <= 1} onClick={() => setForm({ ...form, quantity: Number(form.quantity) - 1 })}>−</button>
+        <input type="number" aria-label="Mennyiség" min="1" step="1" required value={form.quantity} onChange={event => setForm({ ...form, quantity: event.target.value })} />
+        <button type="button" aria-label="Mennyiség növelése" onClick={() => setForm({ ...form, quantity: Number(form.quantity) + 1 })}>+</button>
+      </span></label>
+      {variableStats(formItem).map(([key, [min, max]]) => <label key={key}>{labels[key] ?? key} <small>({formatStat(min)}–{formatStat(max)})</small>
+        <input type="number" inputMode="decimal" step="any" value={form.values?.[key] ?? ""} onChange={event => setForm({
+          ...form, values: { ...form.values, [key]: event.target.value === "" ? null : Number(event.target.value) },
+        })} /></label>)}
+      <label className="eq-wide">Megjegyzés <input value={form.note ?? ""} onChange={event => setForm({ ...form, note: event.target.value })} /></label>
+      {error && <p className="eq-wide" role="alert">{error}</p>}
+      <div className="eq-wide eq-actions"><button type="submit" className="eq-red">{form.id == null ? "+ Hozzáadás" : "Alkalmazás"}</button>
+        <button type="button" onClick={() => { setForm(null); setError(""); if (inCatalog) openCatalog(); }}>Mégse</button></div>
+    </form>;
   }
 
   function rowList(entries, empty, label = "Felszereléstételek") {
@@ -198,40 +245,23 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
       <option value="default">Mentési sorrend</option><option value="name">Név szerint</option>
       <option value="mass">Tömeg szerint</option><option value="quantity">Mennyiség szerint</option>
     </select></label></div>}
-    <div className="eq-actions eq-tools-actions"><button type="button" onClick={() => openPanel({ type: "catalog" })}>Felszereléskódex megnyitása</button>
+    <div className="eq-actions eq-tools-actions"><button type="button" onClick={openCatalog}>Felszereléskódex megnyitása</button>
       {editing && !form && <button type="button" className="eq-red" onClick={() => setForm({ catalogId: "", quantity: 1, values: {}, equipped: false })}>+ Új tárgy</button>}
       {!editing && !managedEditing && <button type="button" onClick={start}>✎ Szerkesztés indítása</button>}
     </div>
     </>}
+    <div className="eq-actions">
+      <button type="button" className="eq-red" disabled={!editing}
+        aria-describedby={!editing ? "equipment-edit-required" : undefined} onClick={openCatalog}>+ Új felszerelés</button>
+    </div>
+    {!editing && <p className="eq-empty" id="equipment-edit-required">Új felszerelés felvételéhez kapcsold be a Szerkesztést.</p>}
     {editing && (toolsOpen || form) && <section className="eq-block" id="eq-editor">
       <Heading icon="✦" title="Felszerelés hozzáadása / szerkesztése"><span>{editing ? (kmMode ? "KM-szerkesztés" : "Szerkesztés") : "Megtekintés"}</span></Heading>
       <div className="eq-edit">
         <Art kind={formItem?.kind ?? "weapon"} itemId={formItem?.id} className="eq-edit-art" />
         {!editing ? <div className="eq-edit-start"><p>A készlet megtekinthető. A módosításokat mentés előtt ellenőrizheted.</p>
           {!managedEditing && <button type="button" className="eq-red" onClick={start}>✎ Szerkesztés indítása</button>}</div> : <>
-          {form ? <form className="eq-form" onSubmit={submitEntry}>
-            <label>Tárgy <select required disabled={form.id != null} value={form.catalogId}
-              onChange={event => setForm({ ...form, catalogId: event.target.value, values: {} })}>
-              <option value="">Válassz a katalógusból</option>
-              {form.catalogId && !formItem && <option value={form.catalogId}>{form.catalogId}</option>}
-              {Object.entries(felszerelesTipusok).map(([key, label]) => <optgroup key={key} label={label}>
-                {felszereles.filter(item => item.kind === key).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </optgroup>)}
-            </select></label>
-            <label>Mennyiség <span className="eq-stepper">
-              <button type="button" aria-label="Mennyiség csökkentése" disabled={Number(form.quantity) <= 1} onClick={() => setForm({ ...form, quantity: Number(form.quantity) - 1 })}>−</button>
-              <input type="number" min="1" step="1" required value={form.quantity} onChange={event => setForm({ ...form, quantity: event.target.value })} />
-              <button type="button" aria-label="Mennyiség növelése" onClick={() => setForm({ ...form, quantity: Number(form.quantity) + 1 })}>+</button>
-            </span></label>
-            {variableStats(formItem).map(([key, [min, max]]) => <label key={key}>{labels[key] ?? key} <small>({formatStat(min)}–{formatStat(max)})</small>
-              <input type="number" inputMode="decimal" step="any" value={form.values?.[key] ?? ""} onChange={event => setForm({
-                ...form, values: { ...form.values, [key]: event.target.value === "" ? null : Number(event.target.value) },
-              })} /></label>)}
-            <label className="eq-wide">Megjegyzés <input value={form.note ?? ""} onChange={event => setForm({ ...form, note: event.target.value })} /></label>
-            {error && <p className="eq-wide" role="alert">{error}</p>}
-            <div className="eq-wide eq-actions"><button type="submit" className="eq-red">{form.id == null ? "+ Hozzáadás" : "Alkalmazás"}</button>
-              <button type="button" onClick={() => { setForm(null); setError(""); }}>Mégse</button></div>
-          </form> : <div className="eq-edit-start">
+          {form ? !panel?.entryForm && renderEntryForm() : <div className="eq-edit-start">
             <label>Készlet megjegyzése <input value={draft.notes} onChange={event => setDraft({ ...draft, notes: event.target.value })} /></label>
           </div>}
         </>}
@@ -255,14 +285,19 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
         <button type="button" key={title} aria-current={page === 3 ? "page" : undefined}
           onClick={() => page == null ? openPanel({ type: "help" }) : onNavigate(page)}><b aria-hidden="true">{icon}</b>{title}</button>)}
     </nav>}
-    <dialog ref={dialog} className="eq-dialog" onClose={() => setPanel(null)} aria-label="Felszerelés panel">
+    <dialog ref={dialog} className="eq-dialog" onClose={() => { if (panel?.entryForm) setForm(null); setPanel(null); }} aria-label="Felszerelés panel">
       <header className="eq-dialog-header"><h2>{panel?.type === "item" ? selectedItem?.name ?? selected?.catalogId :
         ({ catalog: "Felszereléskódex", help: "Felszerelés súgó", armor: "Páncélzat és testzónák", weight: "Terhelés és gyorsaság", remove: "Tárgy eltávolítása" })[panel?.type]}</h2>
         <form method="dialog"><button aria-label="Panel bezárása">×</button></form></header>
-      {panel?.type === "catalog" && <ul className="eq-catalog">
-        {felszereles.map(item => <li key={item.id}><button type="button" onClick={() => openPanel({ type: "item", catalogId: item.id })}>
+      {panel?.type === "catalog" && <>
+        <label className="eq-filter">Keresés a felszereléskatalógusban
+          <input type="search" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} />
+        </label>
+        {!catalogResults.length && <p className="eq-empty" role="status">Nincs találat.</p>}
+        <ul className="eq-catalog">
+        {catalogResults.map(({ catalogId }) => catalog.get(catalogId)).map(item => <li key={item.id}><button type="button" onClick={() => openPanel({ type: "item", catalogId: item.id })}>
           <Art kind={item.kind} itemId={item.id} /><span>{item.name}<small>{categoryNames[item.kind]}</small></span></button></li>)}
-      </ul>}
+      </ul></>}
       {panel?.type === "item" && <div className="eq-detail">
         <Art kind={selectedItem?.kind} itemId={selectedItem?.id} />
         <dl>
@@ -277,6 +312,9 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
               ? `${value.map(formatStat).join("–")}${selected?.values?.[key] != null ? ` · Rögzítve: ${formatStat(selected.values[key])}` : ""}`
               : formatStat(value)}</dd></div>)}
         </dl>
+        {addingFromCatalog && (panel.entryForm && form ? renderEntryForm(true)
+          : <p className="eq-empty">{editing ? "Előbb fejezd be vagy vond vissza a megkezdett tárgyszerkesztést."
+            : "Új felszerelés felvételéhez kapcsold be a Szerkesztést."}</p>)}
         {editing && selected && <div className="eq-actions">
           <button type="button" className="eq-red" onClick={() => editRow(selected)}>Szerkesztés</button>
           {["weapon", "armor", "shield"].includes(selectedItem?.kind) && <button type="button" onClick={() => {

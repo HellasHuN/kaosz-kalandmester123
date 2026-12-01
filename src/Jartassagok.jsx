@@ -65,6 +65,14 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
   const requirements = verifiedPrerequisites[base]?.skills ?? [];
   const alternatives = conditionalPrerequisites[candidate]?.alternatives ?? [];
   const raceRestriction = weaponTrainingRestriction(character, candidate);
+  const additionProblem = creation ? "Karakteralkotásban az induló jártasságok választóját használd."
+    : !editing ? "Új jártasság felvételéhez kapcsold be a Szerkesztést."
+    : prerequisite || raceRestriction ||
+      (genericSpecializations.has(candidate) ? "Előbb pontosítsd a jártasság szakosodását."
+        : !hasWeaponFoundation(character, specialization(candidate)) ? "A fegyverszakosodás alapjártassága hiányzik."
+        : !quote ? "Ehhez a jártassághoz nincs elérhető következő szint."
+        : quote.cost > balance ? `A fejlesztéshez ${quote.cost} Jp kell, a rendelkezésre álló keret ${balance} Jp.`
+        : targetLevel !== quote.level ? `A következő választható szint: ${quote.level}.` : "");
   const racialWeapon = racialWeaponTraining(character);
   const magic = readMagic(character);
   function compare(a, b) {
@@ -110,18 +118,21 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
 
   function start(event) {
     event.preventDefault();
-    if (!quote || targetLevel !== quote.level || prerequisite || quote.cost > balance || row.training) return;
+    if (additionProblem || row.training) { setError(additionProblem || "Ehhez a jártassághoz már tartozik egy képzés."); return; }
     const fields = new FormData(event.currentTarget);
     const mentor = Number(fields.get("mentor"));
     if (!fields.has("verified") || (option === "mentor" &&
-      (!Number.isInteger(mentor) || mentor < quote.mentorLevel || mentor > 10))) return;
+      (!Number.isInteger(mentor) || mentor < quote.mentorLevel || mentor > 10))) {
+      setError("Erősítsd meg a KM-ellenőrzést, és mentoros képzésnél add meg a megengedett mentorszintet.");
+      return;
+    }
     if (save(candidate, { ...row, training: {
       ...quote, method: option, ...(option === "mentor" && { mentor }),
     } })) setTrainingOpen(false);
   }
 
   function approveImmediate() {
-    if (!editing || !quote || targetLevel !== quote.level || prerequisite || quote.cost > balance || row.training) return;
+    if (additionProblem || row.training) { setError(additionProblem || "Ehhez a jártassághoz már tartozik egy képzés."); return; }
     const next = completeTraining({ ...row, training: { ...quote, method: option, mentor: quote.mentorLevel } }, candidate);
     if (next.level !== quote.level) return;
     const skillApprovals = { ...character.skillApprovals, [candidate]: { source: "test", level: next.level } };
@@ -188,9 +199,9 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
           {alternatives.length > 0 && <p>Választható előfeltétel · {alternatives.join(" / ")}</p>}
           {raceRestriction && <p>{raceRestriction}</p>}
         </div>}
-        {prerequisite && <p role="status">{prerequisite}</p>}
+        {additionProblem && <p role="status">{additionProblem}</p>}
         {row.training ? <p>Folyamatban · {row.training.level}. szint</p>
-          : <button className="kaosz-add kaosz-active" disabled={!editing || !quote || Boolean(prerequisite) || quote.cost > balance}
+          : <button className="kaosz-add kaosz-active" disabled={Boolean(additionProblem)}
             onClick={() => setTrainingOpen(!trainingOpen)}>＋ Hozzáadás</button>}
         {quote && <label className="kaosz-method">Tanulás módja <select value={option} onChange={(event) => { setMethod(event.target.value); setTarget(null); }}>
           {availableMethods.map((key) => <option key={key} value={key}>{methods[key]}</option>)}
@@ -228,6 +239,11 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
     {panel === "help" && <p className="kaosz-inset">A szint kiválasztása előnézet. A Hozzáadás a Kalandmester ellenőrzésével indítja el a képzést és foglalja le a Jp-t. A jártasságszint a képzés jóváhagyásakor változik.</p>}
     {panel === "other" && <p className="kaosz-inset">Az Egyéb oldal a közös integráció során kapcsolható be.</p>}
 
+    <button type="button" className="kaosz-add kaosz-active" disabled={!creation && !editing}
+      aria-expanded={catalogOpen} aria-describedby={!creation && !editing ? "skill-edit-required" : undefined} onClick={() => {
+        setQuery(""); setCategory(""); setFilter("new"); setPanel("catalog"); select(null);
+      }}>+ Új jártasság</button>
+    {!creation && !editing && <p id="skill-edit-required">Új jártasság felvételéhez kapcsold be a Szerkesztést.</p>}
     {!creation && catalogOpen && <>
     <button className="kaosz-devotion kaosz-active" onClick={() => { setPanel(panel === "devotion" ? "catalog" : "devotion"); setError(""); }} aria-expanded={panel === "devotion"}>
       <span aria-hidden="true">✵</span><span><strong>Elhivatottság</strong>
