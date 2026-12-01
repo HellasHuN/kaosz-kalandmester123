@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import middleware from "../middleware.js";
+const host="https://example.test";
+const fixture="local-only-example-password-for-test";
+const login=(password,origin=host)=>middleware(new Request(host+"/__kaosz_login",{method:"POST",headers:{origin,"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({password})}));
+test("closed preview fails closed, protects assets and validates signed sessions",async()=>{
+ delete process.env.KAOSZ_TEST_ACCESS_PASSWORD;
+ assert.equal((await middleware(new Request(host))).status,503);
+ process.env.KAOSZ_TEST_ACCESS_PASSWORD=fixture;
+ const page=await middleware(new Request(host));
+ assert.equal(page.status,200);assert.ok(!(await page.text()).includes(fixture));
+ assert.equal((await middleware(new Request(host+"/assets/app.js"))).status,401);
+ assert.equal((await login("wrong")).status,401);
+ assert.equal((await login(fixture,"https://other.test")).status,403);
+ const result=await login(fixture);assert.equal(result.status,303);
+ const header=result.headers.get("set-cookie");assert.match(header,/Secure; HttpOnly; SameSite=Lax/);
+ const cookie=header.split(";")[0];
+ assert.equal((await middleware(new Request(host+"/assets/app.js",{headers:{cookie}}))).headers.get("x-middleware-next"),"1");
+ assert.equal((await middleware(new Request(host+"/assets/app.js",{headers:{cookie:cookie+"0"}}))).status,401);
+ assert.equal((await middleware(new Request("https://other.test/assets/app.js",{headers:{cookie}}))).status,401);
+ process.env.KAOSZ_TEST_ACCESS_PASSWORD="new-long-password-for-rotation-test";
+ assert.equal((await middleware(new Request(host+"/assets/app.js",{headers:{cookie}}))).status,401);
+ delete process.env.KAOSZ_TEST_ACCESS_PASSWORD;
+});
