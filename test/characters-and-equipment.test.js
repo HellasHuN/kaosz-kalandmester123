@@ -6,12 +6,12 @@ import { characterSpeed } from "../src/gyorsasag.js";
 import { armorProtection } from "../src/felszereltVert.js";
 import { readCharacters, writeCharacters } from "../src/karakterMentes.js";
 
-test("the five named attributes share 270 points and legacy characters receive a fifth default", () => {
+test("the five named attributes share 275 points and legacy characters receive a fifth default", () => {
   assert.deepEqual(attributes.map(([name]) => name), ["Fizikum", "Rátermettség", "Tudat", "Esszencia", "Érzékelés"]);
   const legacy = { stats: [55, 55, 55, 55] };
   assert.deepEqual(characterStats(legacy), [55, 55, 55, 55, 50]);
-  assert.equal(characterStats(legacy).reduce((sum, value) => sum + value, 0), statPoints());
-  assert.equal(statPoints(), 270);
+  assert.equal(characterStats(legacy).reduce((sum, value) => sum + value, 0), 270);
+  assert.equal(statPoints(), 275);
   assert.equal(characterStats({ stats: [55, 55, 55, 55, 48] })[4], 48);
 });
 
@@ -26,7 +26,7 @@ test("age thresholds have inclusive boundaries and fractional ages are rejected"
   const limits = [13, 70, 90, 110];
   assert.deepEqual([12, "13", 69, 70, 90, 91, 13.5, 0].map(age => ageStage(age, limits)),
     ["juvenis", "adultus", "adultus", "senius", "senius", "extrém", null, null]);
-  assert.deepEqual([50, 70, 80].map(statPoints), [135, 189, 216]);
+  assert.deepEqual([50, 70, 80].map(statPoints), [138, 193, 220]);
 });
 
 test("senius adjustment lowers physical racial minima and raises mental maxima by floored mean", () => {

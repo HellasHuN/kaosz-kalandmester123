@@ -43,7 +43,7 @@ import { elonyok, hatranyok } from "./elonyokHatranyok.js";
 import {
   ageOptions, ageStage, allocateStartingStats, races, attributes, attributeAdjustmentLimit, LEGACY_PERCEPTION, characterAdjustments, characterStats, effectiveAttribute,
   clampAttributeAdjustment,
-  perceptionLimits, statLimits, statPoints, STAT_POINTS,
+  perceptionLimits, statLimits, statPoints, isPreviousStatBudget, shiftComponentOverrides,
 } from "./karakterFoeertekek.js";
 const Karakterlap = lazy(() => import("./Karakterlap.jsx"));
 const TestMode = lazy(() => import("./teszt/TestMode.jsx"));
@@ -299,11 +299,8 @@ const calculatedAgeLimits =
   const savedTotal = savedStats.reduce((sum, value) => sum + value, 0);
   const savedGross = savedTotal + savedAbilityCost;
   const sameSavedAllocation = sameSavedAge && selectedCharacter.ageAllocation?.stats === statPercent;
-  const previousBudget = sameSavedAllocation && statPercent != null && statPercent < 100 &&
-    savedGross !== statPoints(statPercent) && (
-      savedGross === Math.floor((STAT_POINTS - LEGACY_PERCEPTION) * statPercent / 100) + LEGACY_PERCEPTION ||
-      savedGross === Math.floor(STAT_POINTS * statPercent / 100)
-    );
+  const previousBudget = sameSavedAllocation && statPercent != null &&
+    savedGross !== statPoints(statPercent) && isPreviousStatBudget(savedGross, statPercent);
   const grossStatBudget = legacyAllocation || previousBudget || (selectedCharacter && stage === "extrém")
     ? savedGross
     : statPercent == null ? null : statPoints(statPercent);
@@ -348,7 +345,7 @@ const calculatedAgeLimits =
   }
   const creationCharacter = {
     ...creationOriginal, ...creationExtras, race, subrace: subrace || undefined,
-    racialAbilities: selectedRacialAbilities, stats, adjustments, advantages, disadvantages, traitValues,
+    racialAbilities: selectedRacialAbilities, stats, adjustments, componentOverrides: componentDraft, advantages, disadvantages, traitValues,
     racialSpecializations: activeSpecializations, ancestry, inheritedTraits: resolvedInheritance,
     age, gender, religion, profile, skills: effectiveCreationSkills, creationStage: stage, jp: creationBudget,
     skillEffectBaseline: creationOriginal?.skillEffectBaseline ?? creationOriginal?.skills ?? {},
@@ -466,10 +463,9 @@ function changeRace(value) {
 
     // A generálóban a meglévő megoszlás a módosított korláton belül megmarad.
     const nextAdjustments = [...adjustments];
-    nextAdjustments[index] = creationEditable
-      ? clampAttributeAdjustment(newValue, adjustments[index])
-      : kmSheet ? adjustments[index] : 0;
+    nextAdjustments[index] = kmSheet ? adjustments[index] : clampAttributeAdjustment(newValue, adjustments[index]);
     setAdjustments(nextAdjustments);
+    setComponentDraft(previous => shiftComponentOverrides(previous, index, newValue - stats[index], nextAdjustments[index] - adjustments[index]));
   }
 
   function changeAdjustment(index, amount) {
@@ -481,6 +477,7 @@ function changeRace(value) {
 
     next[index] = newValue;
     setAdjustments(next);
+    setComponentDraft(previous => shiftComponentOverrides(previous, index, 0, newValue - adjustments[index]));
   }
   function changeGrandparent(parentIndex, grandparentIndex, value) {
   if (creationEditable) setInheritedTraits({});
@@ -577,7 +574,7 @@ function saveCharacter({ notify = true } = {}) {
     age,
     race,
     jp: creationEditable ? creationBudget - creationCosts.total : jpDraft ?? existingCharacter.jp,
-    ...(kmSheet && { componentOverrides: componentDraft }),
+    ...(existingCharacter?.componentOverrides || componentDraft.some(Boolean) ? { componentOverrides: componentDraft } : {}),
     ...(kmSheet && { subrace, racialAbilities: selectedRacialAbilities, racialSpecializations }),
     ...(creationEditable && {
       playStatus: existingCharacter?.playStatus ?? "draft",
@@ -1650,7 +1647,7 @@ setAncestry((previous) => ({
         if (updated.currentFp !== currentFp) setHealthDraft(updated.currentFp);
       } : undefined}
       edit={{
-        stats, adjustments, limits, profile, setProfile: updateProfile, changeStat, changeAdjustment, health: healthDraft,
+        stats, adjustments, componentOverrides: componentDraft, limits, profile, setProfile: updateProfile, changeStat, changeAdjustment, health: healthDraft,
         name: <input aria-label="Karakter neve" value={name} placeholder="Karakter neve" onChange={event => setName(event.target.value)} />,
         race: <label>Faj{renderRaceSelector()}</label>,
         age: race && calculatedAgeLimits ? <label>Életkor{renderAgeSelector()}</label> : null,

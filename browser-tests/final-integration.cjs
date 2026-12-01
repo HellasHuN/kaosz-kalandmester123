@@ -93,6 +93,18 @@ async function verify(browser, width, height) {
   await page.getByLabel("Előny hozzáadása", { exact: true }).selectOption("Éber alvás");
   await page.getByLabel("Éber alvás eltávolítása").waitFor();
   await shot("03b-elonyok-hatranyok", page.locator("details").filter({ has: page.getByText("Előnyök és hátrányok szerkesztése", { exact: true }) }));
+  const aptitudeRow = page.locator(".general-stat-row").filter({has:page.locator("strong",{hasText:"Rátermettség"})});
+  const readAptitude = async () => [Number(await aptitudeRow.locator("output").innerText()), ...((await aptitudeRow.locator(".general-stat-parts b").allTextContents()).map(Number))];
+  const initialAptitude = await readAptitude();
+  assert.equal(Number(await page.locator(".creation-points dd").first().innerText()),275);
+  await page.getByRole("button",{name:"Rátermettség növelése",exact:true}).click();
+  assert.deepEqual(await readAptitude(),initialAptitude.map(value=>value+1));
+  await page.getByRole("button",{name:"Rátermettség csökkentése",exact:true}).click();
+  assert.deepEqual(await readAptitude(),initialAptitude);
+  await page.getByRole("button",{name:"Rátermettség: átcsoportosítás az aktív értékhez",exact:true}).click();
+  assert.deepEqual(await readAptitude(),[initialAptitude[0],initialAptitude[1]+1,initialAptitude[2]-1]);
+  await page.getByRole("button",{name:"Rátermettség: átcsoportosítás a passzív értékhez",exact:true}).click();
+  assert.deepEqual(await readAptitude(),initialAptitude);
   const creationNav = page.getByRole("navigation", { name: "A karakteralkotás részei" });
   await button("Jártasságok", creationNav).click();
   await button("+ Új jártasság").click();

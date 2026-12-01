@@ -1,7 +1,8 @@
 import { roundPercentageResult } from "./kerekites.js";
 import { skillAttributeBonuses } from "./jartassagVisszahatasok.js";
 
-export const STAT_POINTS = 270;
+export const STAT_POINTS = 275;
+export const PREVIOUS_STAT_POINTS = 270;
 export const LEGACY_PERCEPTION = 50;
 
 // TESZT 1.0 háziszabály-javaslatok. A számok tervezési értékek, nem könyvi táblázat.
@@ -97,11 +98,34 @@ export function statLimits(racialLimits, seniorPercent = 100, perceptionRange = 
 }
 
 export function characterStats(character) {
-  return [...(character?.stats ?? [55, 55, 55, 55]).slice(0, 4), character?.stats?.[4] ?? LEGACY_PERCEPTION];
+  if (!character) return [55, 55, 55, 55, STAT_POINTS - 220];
+  return [...(character.stats ?? [55, 55, 55, 55]).slice(0, 4), character.stats?.[4] ?? LEGACY_PERCEPTION];
 }
 
 export function characterAdjustments(character) {
   return attributes.map((_, index) => character?.adjustments?.[index] ?? 0);
+}
+
+// Shift an explicitly overridden component only when its underlying value is edited.
+// A direct KM component edit remains an absolute value until that base/split changes.
+export function shiftComponentOverrides(overrides, index, baseDelta, adjustmentDelta = 0) {
+  const entry = overrides?.[index];
+  if (!entry || ![1, -1].some(direction => Number.isFinite(entry[direction]))) return overrides;
+  const next = [...overrides];
+  next[index] = { ...entry };
+  for (const direction of [1, -1]) {
+    if (Number.isFinite(entry[direction])) next[index][direction] = entry[direction] + baseDelta + direction * adjustmentDelta;
+  }
+  return next;
+}
+
+export function isPreviousStatBudget(savedGross, percent) {
+  if (!Number.isFinite(percent)) return false;
+  return [PREVIOUS_STAT_POINTS, STAT_POINTS].some(points =>
+    savedGross === roundPercentageResult(points * percent / 100) ||
+    savedGross === Math.floor(points * percent / 100) ||
+    (percent < 100 && savedGross === Math.floor((points - LEGACY_PERCEPTION) * percent / 100) + LEGACY_PERCEPTION)
+  );
 }
 
 export function effectiveAttribute(character, index, direction = 0, bonuses = skillAttributeBonuses(character)) {
@@ -110,7 +134,8 @@ export function effectiveAttribute(character, index, direction = 0, bonuses = sk
   const base = character.stats?.[index];
   if (!Number.isFinite(base)) return undefined;
   const attribute = attributes[index][direction === 1 ? 1 : direction === -1 ? 2 : 0];
-  return base + direction * (character.adjustments?.[index] ?? 0) + (bonuses[attribute] ?? 0);
+  const parentBonus = direction && index === 1 ? (bonuses[attributes[index][0]] ?? 0) : 0;
+  return base + direction * (character.adjustments?.[index] ?? 0) + (bonuses[attribute] ?? 0) + parentBonus;
 }
 
 export function withEffectiveStrength(character) {

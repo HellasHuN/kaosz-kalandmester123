@@ -41,7 +41,7 @@ test("character creation requires specific KM approval for paid devotion", () =>
 });
 
 test("base creation budget and gilf price-table maxima are respected", () => {
-  assert.equal(statPoints(), 270);
+  assert.equal(statPoints(), 275);
   assert.equal(attributes.length, 5);
   const gilf = { ...priest, race: "Gilf" };
   assert.equal(creationSkillLimit(gilf, "Mágiahasználat (szabad)"), 10);

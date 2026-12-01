@@ -45,7 +45,7 @@ try {
     if (output) await page.screenshot({ path: output + "/" + `creation-${width}x${height}.png` });
     await click("KARAKTER MENTÉSE");
     assert.equal(Number((await saved()).age), 27);
-    assert.equal((await saved()).stats.reduce((a, b) => a + b, 0), 270);
+    assert.equal((await saved()).stats.reduce((a, b) => a + b, 0), 275);
 
     await click("Főmenü");
     await click("Karakterbetöltés");

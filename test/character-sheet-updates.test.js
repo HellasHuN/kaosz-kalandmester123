@@ -7,12 +7,12 @@ import { creationGenderOptions } from "../src/szarmazas.js";
 import { portraitFile } from "../src/teszt/ancestryTheme.js";
 import { readCharacters } from "../src/karakterMentes.js";
 
-test("all races start within their five adult limits with a total of 270", () => {
+test("all races start within their five adult limits with a total of 275", () => {
   const allocations = Object.entries(races).map(([race, racial]) => {
     const perception = perceptionLimits[race];
     const limits = statLimits(racial, 100, perception.range);
     const stats = allocateStartingStats(limits, statPoints(), perception.suggested);
-    assert.equal(stats.reduce((sum, stat) => sum + stat, 0), 270, race);
+    assert.equal(stats.reduce((sum, stat) => sum + stat, 0), 275, race);
     assert.ok(stats.every((stat, index) => stat >= limits[index][0] && stat <= limits[index][1]), race);
     assert.equal(stats[4], perception.suggested, race);
     return stats.join(",");
