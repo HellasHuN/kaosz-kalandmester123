@@ -4,7 +4,7 @@ const lifetime = 12 * 60 * 60;
 const encoder = new TextEncoder();
 const secureHeaders = {
   "Cache-Control": "private, no-store, max-age=0",
-  "Referrer-Policy": "no-referrer",
+  "Referrer-Policy": "same-origin",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -32,7 +32,12 @@ export default async function middleware(request) {
   const token=(request.headers.get("cookie")||"").split(";").map(v=>v.trim()).find(v=>v.startsWith(cookieName+"="))?.slice(cookieName.length+1);
   if(url.pathname==="/__kaosz_login" && request.method==="POST") {
     const origin=request.headers.get("origin");
-    if(origin!==url.origin || !/^application\/x-www-form-urlencoded(?:;|$)/i.test(request.headers.get("content-type")||"") || Number(request.headers.get("content-length")||0)>1024) return new Response("Érvénytelen kérés.",{status:403,headers:secureHeaders});
+    // The no-referrer login page may legitimately send Origin: null.
+    // Reject explicit cross-site submissions, but allow an opaque or absent origin.
+    // A valid shared password remains mandatory; no unauthenticated state changes occur.
+    const site=request.headers.get("sec-fetch-site");
+    const hostOrigin="https://"+url.host;
+    if(site==="cross-site" || (origin && origin!=="null" && origin!==url.origin && origin!==hostOrigin) || !/^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(request.headers.get("content-type")||"") || Number(request.headers.get("content-length")||0)>1024) return new Response("Érvénytelen kérés.",{status:403,headers:secureHeaders});
     let supplied;
     try {const body=await request.text(); if(body.length>1024) return new Response("Érvénytelen kérés.",{status:400,headers:secureHeaders}); supplied=new URLSearchParams(body).get("password")||"";}catch{return loginPage(true);}
     const expected=await crypto.subtle.digest("SHA-256",encoder.encode(password)), actual=await crypto.subtle.digest("SHA-256",encoder.encode(supplied));

@@ -13,6 +13,9 @@ test("closed preview fails closed, protects assets and validates signed sessions
  assert.equal((await middleware(new Request(host+"/assets/app.js"))).status,401);
  assert.equal((await login("wrong")).status,401);
  assert.equal((await login(fixture,"https://other.test")).status,403);
+ assert.equal((await login(fixture,"null")).status,303);
+ assert.equal((await middleware(new Request(host+"/__kaosz_login",{method:"POST",headers:{"sec-fetch-site":"cross-site","content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({password:fixture})}))).status,403);
+ assert.equal((await middleware(new Request(host+"/__kaosz_login",{method:"POST",body:new URLSearchParams({password:fixture})}))).status,303);
  const result=await login(fixture);assert.equal(result.status,303);
  const header=result.headers.get("set-cookie");assert.match(header,/Secure; HttpOnly; SameSite=Lax/);
  const cookie=header.split(";")[0];
