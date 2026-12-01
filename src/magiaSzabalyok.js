@@ -1,4 +1,5 @@
-import { codexTheorySkills } from "./jpKoltsegek.js";
+import { academicAccess, academicTheoryRank } from "./teszt/academic.js";
+import { ownsScroll } from "./teszt/scrolls.js";
 import { effectiveAttribute } from "./karakterFoeertekek.js";
 import { spells } from "./varazslatAdatok.js";
 import { roundPercentageResult } from "./kerekites.js";
@@ -6,7 +7,7 @@ import { roundPercentageResult } from "./kerekites.js";
 export const forms = {
   academic: {
     label: "Akadémikus", acquisition: "megtanult formula",
-    description: "A kódexhez a hozzá tartozó Mágiaelmélet ad hozzáférést. A varázslathoz akadémikus Mágiahasználat és megtanult formula szükséges. Az egyszerre felhasználható Ep-t az Esszenciafelszabadítás korlátozza.",
+    description: "Az általános Mágiaelmélet adja az elméleti alapot. Az opcionális akadémikus szakosodás TESZT 1.0 háziszabály. A varázslathoz akadémikus Mágiahasználat és megtanult formula szükséges. Az egyszerre felhasználható Ep-t az Esszenciafelszabadítás korlátozza.",
   },
   free: {
     label: "Szabad", acquisition: "Mesélő által elbírálandó minta",
@@ -29,7 +30,7 @@ export const forms = {
 export function readMagic(character) {
   return {
     activeEp: null, shield: null, academicCodices: [], sacredCodices: [],
-    patron: "", druid: false, shaman: false, evilPriest: false, acquisitions: [], restrictedSpells: [], ...character.magic,
+    castingLog: [], patron: "", druid: false, shaman: false, evilPriest: false, acquisitions: [], restrictedSpells: [], ...character.magic,
   };
 }
 
@@ -68,6 +69,19 @@ export function freeMagicTrial(character, difficulty) {
   return { level, target: emeraldTargets[level - 1]?.[difficulty - 1] ?? null };
 }
 
+export function academicMagicTrial(character, magic, spell, difficulty, modifier = 0) {
+  const level = character.skills?.[magicUseSkills.academic] ?? 0;
+  const base = emeraldTargets[level - 1]?.[difficulty - 1];
+  const benefits = academicAccess(magic, spell);
+  return { ...benefits, level, target: base == null ? null : Math.min(100, Math.max(0, base + benefits.bonus + modifier)) };
+}
+
+export function sacredMagicTrial(character, difficulty, modifier = 0) {
+  const level = character.skills?.["Elhivatottság*"] ?? 0;
+  const base = emeraldTargets[level - 1]?.[difficulty - 1];
+  return { level, target: base == null ? null : Math.min(100, Math.max(0, base + modifier)) };
+}
+
 function normalizeCodexName(value) {
   return value.normalize("NFC").trim().toLocaleLowerCase("hu")
     .replace(/\s+/gu, " ").replace(/\s+kódex(?=\s*\)|$)/u, "");
@@ -75,16 +89,6 @@ function normalizeCodexName(value) {
 
 export function hasCodexPermission(permissions, codex) {
   return permissions.some((name) => normalizeCodexName(name) === normalizeCodexName(codex));
-}
-
-function codexTheoryStatus(character, codex) {
-  const canonical = Object.keys(codexTheorySkills).find((name) =>
-    normalizeCodexName(name) === normalizeCodexName(codex));
-  const expectedKey = codexTheorySkills[canonical];
-  const skills = character.skills ?? {};
-  const savedKey = expectedKey && (Object.hasOwn(skills, expectedKey) ? expectedKey : Object.keys(skills)
-    .find((name) => normalizeCodexName(name) === normalizeCodexName(expectedKey)));
-  return { expectedKey, level: savedKey ? skills[savedKey] : 0 };
 }
 
 export function formRequirements(character, magic, form) {
@@ -117,22 +121,30 @@ export function selectableForms(character, magic) {
   return Object.keys(forms).filter((form) => formRequirements(character, magic, form).length === 0);
 }
 
-export function spellAccess(character, magic, spell, form) {
+export function hasTestMagicAccess(character) {
+  const skills = character.skills ?? {};
+  return [skills[magicUseSkills.academic], academicTheoryRank(skills), skills.Esszenciafelszabadítás]
+    .every(rank => Number(rank) > 0);
+}
+
+export function spellAccess(character, magic, spell, form, { testAccess = false } = {}) {
   const reasons = formRequirements(character, magic, form);
   if ((form === "practical") !== (spell.codex === "Praktikus mágia")) {
     reasons.push("A tétel más mágiaformához tartozik.");
   }
   const skills = character.skills ?? {};
-  const theory = codexTheoryStatus(character, spell.codex);
-  const spellLevel = form === "academic" && Number.isInteger(spell.difficulty) ? spell.difficulty : 0;
-  if (spellLevel > (skills[magicUseSkills[form]] ?? 0)) {
+  const theory = academicTheoryRank(skills);
+  const fromScroll = form === "practical" && spell.codex === "Praktikus mágia" && ownsScroll(character.equipment, spell);
+  const baseDifficulty = Number.isInteger(spell.difficulty) ? spell.difficulty : spell.ep?.self?.difficulty;
+  const recorded = magic.acquisitions.some((entry) => entry.spellId === spell.id && entry.form === form);
+  const knownIndependent = recorded && form === "academic" && spell.codex === "Kódexfüggetlen";
+  const spellLevel = form === "academic" && Number.isInteger(baseDifficulty) ? baseDifficulty : 0;
+  if (!knownIndependent && spellLevel > (skills[magicUseSkills[form]] ?? 0)) {
     reasons.push(`${magicUseSkills[form]}: ${skills[magicUseSkills[form]] ?? 0}. szint, szükséges: ${spellLevel}.`);
   }
-  if (form !== "sacred" && form !== "wild" && form !== "free" && theory.expectedKey) {
-    const requiredLevel = Math.max(1, spellLevel);
-    if (theory.level < requiredLevel) {
-      reasons.push(`${theory.expectedKey}: ${theory.level}. szint, szükséges: ${requiredLevel}.`);
-    }
+  if (form === "academic") {
+    if (theory < Math.max(1, knownIndependent ? 0 : spellLevel)) reasons.push(`Mágiaelmélet: ${theory}. szint, szükséges: ${Math.max(1, knownIndependent ? 0 : spellLevel)}.`);
+    if (!academicAccess(magic, spell).allowed) reasons.push("Ehhez a kódexen kívüli formulához külön KM-engedély szükséges.");
   }
   if (form === "sacred" && !spell.evilPrayer && !hasCodexPermission(magic.sacredCodices, spell.codex)) {
     reasons.push("A papság számára ez a kódex nincs engedélyezve.");
@@ -145,17 +157,35 @@ export function spellAccess(character, magic, spell, form) {
   if (magic.restrictedSpells.some((entry) => entry.form === form && entry.spellId === spell.id)) {
     reasons.push("A Mesélő a karakter számára ennél a mágiaformánál kizárta a tételt.");
   }
-  const recorded = magic.acquisitions.some((entry) => entry.spellId === spell.id && entry.form === form);
-  const needsAcquisition = !spell.evilPrayer && (form === "academic" || form === "practical" || form === "sacred");
-  return { allowed: reasons.length === 0, reasons, recorded, needsAcquisition };
+  const needsAcquisition = !fromScroll && !spell.evilPrayer && (form === "academic" || form === "practical" || form === "sacred");
+  const temporary = testAccess && form === "academic" && !recorded && reasons.length === 0 && hasTestMagicAccess(character);
+  return { allowed: reasons.length === 0, reasons, recorded, needsAcquisition, fromScroll, temporary };
 }
 
-export function spellCost(spell, form, { units, target } = {}) {
+export function readDamageDice(input, expectedDice) {
+  const faces = input.trim().split(/[\s,;]+/u);
+  return faces.length === expectedDice && faces.every(face => /^[1-6]$/u.test(face))
+    ? faces.map(Number) : null;
+}
+
+export function spellCost(spell, form, { units, target, approvedEp, referenceSpellId } = {}) {
   const { ep } = spell;
   let amount;
+  if (form === "academic" && ep?.kind === "targetVariant") {
+    return typeof target?.self === "boolean" ? ep[target.self ? "self" : "other"] : { ep: null, difficulty: null };
+  }
   if (ep?.kind === "fixed") amount = ep.amount;
   if (ep?.kind === "perUnit" && Number.isSafeInteger(units) && units > 0 &&
       (ep.maxUnits == null || units <= ep.maxUnits)) amount = ep.amount * units;
+  if (form === "academic" && ep?.kind === "approvedEp" && Number.isSafeInteger(approvedEp) &&
+      approvedEp >= ep.min && (approvedEp - ep.min) % (ep.step ?? 1) === 0 &&
+      (ep.max == null || approvedEp <= ep.max)) amount = approvedEp;
+  if (form === "academic" && ep?.kind === "epChoice" &&
+      ep.choices.some(choice => choice.amount === approvedEp)) amount = approvedEp;
+  if (form === "academic" && ep?.kind === "referenceEp") {
+    const reference = spellsById.get(referenceSpellId);
+    if (reference?.codex === spell.codex && reference.ep?.kind === "fixed") amount = reference.ep.amount;
+  }
   if (ep?.kind === "flight" && target) {
     if (target.self) amount = 5;
     else if (target.kg > 0 && target.kg <= 200) amount = target.kg <= 100 ? 10 : target.kg <= 150 ? 20 : 40;
@@ -198,11 +228,16 @@ export function availableMagicEp(character, magic, ownReservation) {
   return available;
 }
 
+export function blackOverflowApproved(spell, context) {
+  return spell.codex === "Fekete" && context.editionRules === true && context.km === true && context.overflowApproved === true;
+}
+
 export function spellReadiness(character, magic, spell, form, context = {}) {
-  const access = spellAccess(character, magic, spell, form);
-  if (!access.allowed) return { state: "denied", reasons: access.reasons };
-  if (access.needsAcquisition && !access.recorded) return { state: "pending", reasons: ["A megszerzés még nincs rögzítve."] };
   const cost = spellCost(spell, form, context);
+  const variant = spell.ep?.kind === "targetVariant" && form === "academic" && cost.difficulty != null;
+  const access = spellAccess(character, magic, variant ? { ...spell, difficulty: cost.difficulty } : spell, form, context);
+  if (!access.allowed) return { state: "denied", reasons: access.reasons };
+  if (access.needsAcquisition && !access.recorded && !access.temporary) return { state: "pending", reasons: ["A megszerzés még nincs rögzítve."] };
   const limits = magicLimits(character);
   const reservation = form === "sacred" && access.needsAcquisition &&
     magic.acquisitions.find((entry) => entry.spellId === spell.id && entry.form === form);
@@ -228,7 +263,7 @@ export function spellReadiness(character, magic, spell, form, context = {}) {
     if (cost.ep !== reserved) return { state: "blocked", reasons: ["Az Ep-igény eltér a kikért varázslatban rögzített összegtől."] };
   }
   if (cost.ep != null && ((available != null && cost.ep > available) ||
-      (checksRelease && cost.ep > limits.release))) {
+      (checksRelease && cost.ep > limits.release && !blackOverflowApproved(spell, context)))) {
     return { state: "blocked", reasons: ["A szokásos használathoz kevés a rendelkezésre álló vagy felszabadítható Ep."] };
   }
   if (available == null || cost.ep == null || cost.difficulty == null || !context.conditionsConfirmed) {
@@ -263,7 +298,7 @@ export function recordAcquisition(character, magic, spell, form, context) {
   const entry = { spellId: spell.id, form };
   if (form === "sacred") {
     const { ep } = spellCost(spell, form, context);
-    if (sacredRequestLimit(character, magic, ep)) return magic;
+    if (sacredRequestLimit(character, magic, ep, blackOverflowApproved(spell, context))) return magic;
     entry.ep = ep;
     if (context.units) entry.units = context.units;
     if (context.target) entry.target = context.target;
@@ -271,11 +306,11 @@ export function recordAcquisition(character, magic, spell, form, context) {
   return { ...magic, acquisitions: [...magic.acquisitions, entry] };
 }
 
-export function sacredRequestLimit(character, magic, ep) {
+export function sacredRequestLimit(character, magic, ep, allowOverflow = false) {
   if (ep == null) return "A konkrét Ep-igény ellenőrzendő.";
   if (magic.activeEp == null) return "Az aktuális Varázserő nincs rögzítve.";
   const limits = magicLimits(character);
-  if (ep > limits.release) return "Kevés az egyszerre felszabadítható Ep.";
+  if (ep > limits.release && !allowOverflow) return "Kevés az egyszerre felszabadítható Ep.";
   const available = availableMagicEp(character, magic);
   if (available == null) return "A szabad Ep-keret nem állapítható meg.";
   if (ep > available) return "Kevés a szabad Ep az aktuális Varázserőből.";

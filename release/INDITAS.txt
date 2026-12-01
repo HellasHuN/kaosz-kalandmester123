@@ -1,0 +1,12 @@
+KÁOSZ – TESZT 1.3
+
+1. Bontsd ki a teljes ZIP-et egy helyi mappába.
+2. Windows 11 alatt futtasd a KAOsz-TESZT.exe fájlt. A program megnyitja
+   az alapértelmezett böngészőt a http://127.0.0.1:18662/ címen.
+3. A próbakészlet az app/test-characters.json fájl. A főmenüben nyisd meg
+   a Beállításokat, és válaszd a Karakterek importálása (JSON) gombot.
+4. A játék végén zárd be az indító ablakát.
+
+Az alkalmazás internetkapcsolat nélkül használható. A karakterek a
+kiválasztott böngésző helyi tárában maradnak. A korábbi online teszt
+mentéseit ott exportálhatod JSON-ba, majd itt importálhatod.

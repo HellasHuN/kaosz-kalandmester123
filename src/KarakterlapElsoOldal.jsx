@@ -1,197 +1,199 @@
-import { attributeAdjustmentLimit, attributes, characterStats, characterAdjustments, effectiveAttribute, withEffectiveStrength } from "./karakterFoeertekek.js";
-import { magicLimits, readMagic } from "./magiaSzabalyok.js";
-import { maxHealth, woundLevel, woundThresholds } from "./eletero.js";
-import { armorProtection } from "./felszereltVert.js";
-import { characterSpeed } from "./gyorsasag.js";
-import figure from "./assets/pancelzat-karakter-referencia.png";
+import { readProfile } from "./characterProfile.js";
+import { useRef } from "react";
+import { pageAncestryTheme, portraitUrl } from "./teszt/ancestryTheme.js";
+import { maxHealth, woundLevel } from "./eletero";
+import { attributes, characterStats, effectiveAttribute } from "./karakterFoeertekek";
+import { skillAttributeBonuses } from "./jartassagVisszahatasok";
+import { magicLimits, readMagic } from "./magiaSzabalyok";
 import "./KarakterlapElsoOldal.css";
 
-const empty = "—";
-const attributeIconPositions = [36.04, 41.79, 47.57, 53.18, 64.58];
-
-function AttributeIcon({ position }) {
-  return <span className="attribute-icon" style={{ "--icon-y": `${position}%` }} aria-hidden="true" />;
-}
-const zones = [
-  ["Fej", "left", 12, 47, 10],
-  ["Nyak", "right", 12, 54, 17],
-  ["Mellkas", "right", 25, 50, 26],
-  ["Jobb felkar", "left", 29, 39, 34],
-  ["Bal felkar", "right", 38, 61, 34],
-  ["Jobb alkar", "left", 45, 36, 43],
-  ["Bal alkar", "right", 52, 64, 43],
-  ["Jobb kéz", "left", 60, 34, 52],
-  ["Bal kéz", "right", 65, 66, 52],
-  ["Jobb láb", "left", 80, 43, 78],
-  ["Bal láb", "right", 80, 57, 78],
+const profileFields = [
+  ["birthplace", "Származási hely", "⌂"],
+  ["religion", "Vallás", "✛"],
+  ["socialStatus", "Társadalmi helyzet", "⚑"],
+  ["origin", "Származás", "❦"],
+  ["heightCm", "Magasság", "↕", "cm"],
+  ["weightKg", "Testsúly", "♟", "kg"],
+  ["profession", "Hivatás", "⚒"],
+  ["hairColor", "Hajszín", "♛"],
+  ["eyeColor", "Szemszín", "◉"],
+  ["distinguishingMarks", "Különleges jegyek", "⫽"],
 ];
 
-function ArmorDiagram({ character }) {
-  const { protection, unknownEquipment, unknownCoverage, unknownLevel } =
-    armorProtection(character.equipment, zones.map(([label]) => label));
-  const speed = characterSpeed(withEffectiveStrength(character));
-  return (
-    <section className="parchment-card armor-card" aria-labelledby="armor-title">
-      <h3 id="armor-title">Páncélzat és védettségi zónák</h3>
-      <figure className="armor-figure">
-        <img src={figure} alt="" />
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {zones.map(([label, side, y, targetX, targetY]) => (
-            <g key={label} className={protection[label].covered ? "has-armor" : undefined}>
-              {protection[label].covered && <ellipse cx={targetX} cy={targetY} rx="2.4" ry="2.7" />}
-              <polyline points={side === "left"
-                ? `27,${y} 29,${y} ${targetX},${targetY}`
-                : `73,${y} 71,${y} ${targetX},${targetY}`} />
-              <circle cx={targetX} cy={targetY} r="0.6" />
-            </g>
-          ))}
-        </svg>
-        <ul>
-          {zones.map(([label, side, y]) => {
-            const zone = protection[label];
-            const value = zone.unknown || unknownCoverage || unknownEquipment
-              ? empty : zone.levels.length ? zone.levels.join(" / ") : 0;
-            return (
-              <li key={label} className={`armor-label armor-label-${side}${zone.covered ? " has-armor" : ""}`} style={{ top: `${y}%` }}>
-                <span>{label}</span><strong title={value === empty ? "A védelmi érték nem állapítható meg" : "Vértszint"}>{value}</strong>
-              </li>
-            );
-          })}
-        </ul>
-      </figure>
-      <div className="armor-speed">
-        <span>Gyorsaság</span>
-        <output aria-label="Aktuális gyorsaság">{speed.value ?? empty}</output>
-        {speed.reason && <small>{speed.reason}</small>}
-      </div>
-      {unknownEquipment && <p className="armor-caption">Van olyan vért, amelynél a viselés nincs jelölve.</p>}
-      {unknownCoverage && <p className="armor-caption">Egy viselt vért pontos fedettsége nincs meghatározva.</p>}
-      {unknownLevel && <p className="armor-caption">Egy viselt vért védelmi értéke nincs meghatározva.</p>}
-      {Object.values(protection).some((zone) => zone.levels.length > 1) &&
-        <p className="armor-caption">Átfedésnél a viselt darabok vértszintjei külön szerepelnek.</p>}
-    </section>
-  );
+const statRows = [
+  [0, "💪", "✊", "⛨", "green"],
+  [1, "☄", "➶", "◎", "ember"],
+  [2, "🧠", "📖", "♧", "blue"],
+  [3, "♨", "✷", "⛨", "purple"],
+  [4, "◉", "◉", "⟐", "amber"],
+];
+
+const iconPaths = {
+  "📖": "M12 5C8 2 4 2 1 3v16c4-1 7-1 11 2 4-3 7-3 11-2V3c-3-1-7-1-11 2Zm0 0v12m-8-9c2-.3 4 .1 5 1m-5 3c2-.3 4 .1 5 1m6-4c1-.9 3-1.3 5-1m-5 5c1-.9 3-1.3 5-1",
+  "⚙": "m10 2-.8 3.1-2 .9-2.9-1.6-2 3.4 2.3 2.3v3.8l-2.3 2.3 2 3.4 2.9-1.6 2 .9L10 22h4l.8-3.1 2-.9 2.9 1.6 2-3.4-2.3-2.3v-3.8l2.3-2.3-2-3.4-2.9 1.6-2-.9L14 2Zm6 10a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z",
+  "🔔": "M9 20h6l-1.4 2h-3.2L9 20Zm3-18c1 0 1.7.7 1.7 1.8 3 .7 4.8 3.4 4.8 6.7v3.2l2 3.2v1.3h-17v-1.3l2-3.2v-3.2c0-3.3 1.8-6 4.8-6.7C10.3 2.7 11 2 12 2Z",
+  "♟": "M12 2a4.4 4.4 0 0 1 4.4 4.7c0 3.2-2 5.5-4.4 5.5S7.6 9.9 7.6 6.7A4.4 4.4 0 0 1 12 2Zm-2 13 2 3 2-3c4 .7 6.1 3.1 6.8 6.5H3.2c.7-3.4 2.8-5.8 6.8-6.5Z",
+  "♜": "M9 2h6l2 3h2l2 4 1 12H2L3 9l2-4h2Zm1 3h4l-1-1h-2ZM5 9l1 5h12l1-5Zm2 8v2h10v-2Z",
+  "💬": "M19 4H5a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h2v3l5-3h7a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3Zm-12 6a1.3 1.3 0 1 1 0 2.6A1.3 1.3 0 0 1 7 10Zm5 0a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Zm5 0a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Z",
+  "♨": "M12 1c1 5-4 6-3 11 2-1 3-3 4-5 1 4 7 6 7 11a8 8 0 0 1-16 0c0-4 4-7 4-10 1 1 1 3 1 4-2-5 1-9 3-11Zm1 12c0 2-4 4-4 7 0 1.3 1.3 2 3 2s3-.8 3-2c0-2-2-4-2-7Z",
+  "⛨": "M12 2c3 3 6 3 9 3v6c0 5-3 8-9 11-6-3-9-6-9-11V5c3 0 6 0 9-3Zm0 3c-2.5 2-5 2-7 2v4c0 4 2.4 6.5 7 8.8 4.6-2.3 7-4.8 7-8.8V7c-2 0-4.5 0-7-2Zm0 2.4 1.4 3.5 3.5 1.4-3.5 1.4L12 17l-1.4-3.3-3.5-1.4 3.5-1.4Z",
+  "◉": "M12 4c5 0 8.3 4.7 12 8-3.7 3.3-7 8-12 8S3.7 15.3 0 12c3.7-3.3 7-8 12-8Zm0 3a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 2.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6Z",
+  "✎": "m16 2 6 6-3 3-6-6Zm-4 4 6 6-9 9-7 1 1-7Zm-7 10-.6 3.6L8 19Z",
+};
+
+function Icon({ children }) {
+  const path = iconPaths[children];
+  return <span className="general-icon" aria-hidden="true">{path
+    ? <svg viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" focusable="false">
+      <path d={path} />
+    </svg>
+    : children}</span>;
 }
 
-function TraitList({ items }) {
-  if (!items?.length) return <p>{empty}</p>;
-  return <ul className="parchment-traits">{items.map((item, index) => <li key={index}>{item.name ?? item}</li>)}</ul>;
+function Field({ label, value, icon }) {
+  return <div className="general-field">
+    {icon && <Icon>{icon}</Icon>}
+    <div><dt>{label}</dt><dd>{value || "—"}</dd></div>
+  </div>;
 }
 
-function EleteroPanel({ current, maximum, savedMaximum, onChange }) {
-  const fp = current ?? savedMaximum;
-  const level = woundLevel(fp, maximum);
-  const status = level == null ? "Az aktuális Fizikumpont nincs rögzítve vagy érvénytelen."
-    : fp < 0 ? "0 alatti Fp · halál" : fp === 0 ? "0 Fp · 10. sebszint"
-      : level === 0 ? "Sértetlen" : `${level}. sebszint`;
-
-  return (
-    <section className="parchment-card">
-      <h3>Életerő</h3>
-      <dl className="sheet-data sheet-health"><div><dt>Életerő (Fp)</dt><dd>
-        <div className="health-controls">
-          <button type="button" aria-label="Életerő csökkentése" disabled={fp <= 0 || fp - 1 > savedMaximum} onClick={() => onChange(-1)}>−</button>
-          <output aria-label="Aktuális életerő">{fp}</output>
-          <button type="button" aria-label="Életerő növelése" disabled={fp < 0 || fp >= Math.min(maximum, savedMaximum)} onClick={() => onChange(1)}>+</button>
-        </div>
-        {" / "}<span aria-label="Maximális életerő">{maximum}</span>
-      </dd></div></dl>
-      <ol className="wound-scale" aria-label="Sebszintek">
-        {woundThresholds(maximum).map((limit, index) => (
-          <li key={index} aria-current={level === index + 1 ? "step" : undefined}
-            title={`A(z) ${index + 1}. rubrika felső határa: ${limit} elvesztett Fp`}>{index + 1}</li>
-        ))}
-      </ol>
-      <p className="wound-status" aria-live="polite">{status}</p>
-      {current == null && <p className="wound-status">Kiinduló érték a Fizikumból. Aktuális érték még nincs külön rögzítve.</p>}
-    </section>
-  );
+function TraitList({ title, items, values, icon, tone }) {
+  return <details className={`general-frame general-traits ${tone}`}>
+    <summary><Icon>{icon}</Icon>{title} ({items.length})</summary>
+    {items.length ? <ul>{items.map((name, index) => (
+      <li key={`${name}-${index}`}>{name}{values?.[name] != null && values[name] !== ""
+        ? <span> · {String(values[name])}</span> : null}</li>
+    ))}</ul> : <p>Nincs rögzítve.</p>}
+  </details>;
 }
 
-export default function KarakterlapElsoOldal({ character, stage, edit, onChangeHealth }) {
-  const stats = edit?.stats ?? characterStats(character);
-  const adjustments = edit?.adjustments ?? characterAdjustments(character);
-  const displayed = { ...character, stats, adjustments };
+export default function KarakterlapElsoOldal({
+  character, identity = character, onChangeHealth, onLibrary, onHome, onChat, mode, edit, actions, links, budget, extra, editor,
+}) {
+  const dialog = useRef(null);
+  const notifications = useRef(null);
+  const maximum = maxHealth(character);
+  const current = edit?.health ?? character.currentFp ?? maximum;
+  const wounds = woundLevel(current, maximum);
   const magic = readMagic(character);
-  const limits = magicLimits(edit ? { ...character, stats, adjustments } : character);
-  const parents = character.ancestry?.parents?.map(({ race }) => race).filter(Boolean) ?? [];
-  const origin = (parents.length ? parents : [character.parent1, character.parent2].filter(Boolean)).join(" / ");
-  const info = [
-    ["Név", edit?.name ?? character.name],
-    ["Faj", edit?.race ?? character.race],
-    ["Nem", character.gender],
-    ["Életkor", edit ? edit.age : character.age ? `${character.age} év` : null],
-    ["Életszakasz", edit ? edit.stage : stage],
-    ["Származás", origin],
-    ["Vallás", edit?.religion ?? character.religion ?? magic.patron],
+  const limits = magicLimits(character);
+  const stats = { ...character, stats: character.stats && characterStats(character) };
+  const bonuses = skillAttributeBonuses(stats);
+  const age = character.age ? `${character.age} év` : "";
+  const origin = character.ancestry?.parents?.map((parent) => parent?.race).filter(Boolean).join(" / ");
+  const profile = readProfile(character);
+  const genderIcon = { Férfi: "♂", Nő: "♀" }[character.gender] ?? "◈";
+  const primary = [
+    ["Név", character.name], ["Faj", character.race], ["Életkor", age], ["Nem", character.gender],
   ];
 
-  return (
-    <div className="parchment-sheet" data-unsaved={edit?.changed ?? false}>
-      <section className="parchment-card sheet-attributes">
-        <h3>Főértékek</h3>
-        <table>
-          <thead><tr><th scope="col">Főérték</th><th scope="col">Érték</th><th scope="col">Aktív</th><th scope="col">Passzív</th></tr></thead>
-          <tbody>
-            {attributes.map(([name, active, passive], index) => {
-              const base = stats[index];
-              const adjustment = adjustments[index];
-              return <tr key={name}>
-                <th scope="row"><span className="attribute-name"><AttributeIcon position={attributeIconPositions[index]} />{name}</span></th>
-                <td>{edit && <button type="button" aria-label={`${name} csökkentése`} disabled={!edit.limits[index] || base <= edit.limits[index][0]} onClick={() => edit.changeStat(index, -1)}>−</button>}
-                  {effectiveAttribute(displayed, index)}
-                  {edit && <button type="button" aria-label={`${name} növelése`} disabled={!edit.limits[index] || base >= edit.limits[index][1]} onClick={() => edit.changeStat(index, 1)}>+</button>}
-                </td>
-                <td><strong>{effectiveAttribute(displayed, index, 1)}</strong><small>{active}</small>
-                  {edit && <div className="sheet-split-controls">
-                    <button type="button" aria-label={`${active} csökkentése`} disabled={adjustment <= -attributeAdjustmentLimit(base)} onClick={() => edit.changeAdjustment(index, -1)}>−</button>
-                    <button type="button" aria-label={`${active} növelése`} disabled={adjustment >= attributeAdjustmentLimit(base)} onClick={() => edit.changeAdjustment(index, 1)}>+</button>
-                  </div>}
-                </td>
-                <td><strong>{effectiveAttribute(displayed, index, -1)}</strong><small>{passive}</small></td>
-              </tr>;
-            })}
-          </tbody>
-        </table>
-        {edit && <p>Hátralévő főértékpont: {edit.remaining ?? empty}</p>}
-        <dl className="sheet-data"><div><dt>Elkölthető Jp</dt><dd>{character.jp ?? 0}</dd></div></dl>
-        <div className="sheet-landscape" aria-hidden="true" />
-      </section>
-      <div className="sheet-center">
-        <section className="parchment-card sheet-identity">
-          <h3>Karakter adatai</h3>
-          <div className="identity-layout">
-            <dl className="sheet-data">{info.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || empty}</dd></div>)}</dl>
-            <div className="sheet-crest" aria-hidden="true" />
+  return <article className="general-sheet final-general" data-mode={mode} data-ancestry-background={Boolean(identity.race)} style={identity.race ? pageAncestryTheme(identity.race, identity.subrace, identity.gender) : undefined} data-unsaved={mode !== "creation" && Boolean(edit?.changed)} aria-labelledby="general-title">
+    <header className="general-hero" style={identity.race ? pageAncestryTheme(identity.race, identity.subrace, identity.gender) : undefined}>
+      {identity.race && <img className="general-portrait" src={portraitUrl(identity.race, identity.subrace, identity.gender)} alt="" />}
+      <div className="general-top">
+        <button className="general-frame general-tool" type="button" onClick={onLibrary} disabled={!onLibrary} aria-label="Mentett karakterek"><Icon>📖</Icon></button>
+        <h1 className="general-frame general-title" id="general-title"><span aria-hidden="true">❧</span>Karakterlap<span aria-hidden="true">❧</span></h1>
+        <button className="general-frame general-tool general-gear" type="button" onClick={() => dialog.current.showModal()} aria-label="Karakterlap menü"><Icon>⚙</Icon></button>
+      </div>
+      <button className="general-frame general-bell" type="button" onClick={() => notifications.current.showModal()}
+        aria-label="Értesítések">
+        <Icon>🔔</Icon>
+      </button>
+      <div className="general-identity">
+        <h2>{character.name}</h2>
+        <div><span><Icon>⛨</Icon>{character.race || "—"}</span><span><Icon>{genderIcon}</Icon>{character.gender || "—"}</span>
+          <span><Icon>⌛</Icon>{character.age ? `${character.age} éves` : "—"}</span></div>
+      </div>
+    </header>
+
+    <section className="general-stats" aria-label="Főértékek">
+      {statRows.map(([index, icon, activeIcon, passiveIcon, tone]) => {
+        const [label, active, passive] = attributes[index];
+        return <div className="general-frame general-stat-row" key={label}>
+          <div className="general-stat-main">
+            <span className={`general-stat-medal ${tone}`}><Icon>{icon}</Icon></span>
+            <strong>{label}</strong>
+            <output className="general-frame">{effectiveAttribute(stats, index, 0, bonuses) ?? "—"}</output>
+            {edit?.changeStat && <div className="general-stat-controls"><button type="button" aria-label={label + " csökkentése"} onClick={() => edit.changeStat(index, -1)}>−</button>
+              <button type="button" aria-label={label + " növelése"} onClick={() => edit.changeStat(index, 1)}>+</button></div>}
           </div>
-          {edit?.ancestry && <details><summary>Származás szerkesztése</summary>{edit.ancestry}</details>}
-          {edit?.ageOptions}
-        </section>
-        <ArmorDiagram character={edit ? { ...character, race: edit.race, stats, adjustments } : character} />
+          <div className="general-stat-parts">
+            <span><Icon>{activeIcon}</Icon><span>{active}<b>{edit?.changeComponent ? <input type="number" aria-label={active} value={edit.componentOverrides[index]?.[1] ?? ""} onChange={event => edit.changeComponent(index, 1, event.target.value)} /> : effectiveAttribute(stats, index, 1, bonuses) ?? "—"}</b></span></span>
+            <span><Icon>{passiveIcon}</Icon><span>{passive}<b>{edit?.changeComponent ? <input type="number" aria-label={passive} value={edit.componentOverrides[index]?.[-1] ?? ""} onChange={event => edit.changeComponent(index, -1, event.target.value)} /> : effectiveAttribute(stats, index, -1, bonuses) ?? "—"}</b></span></span>
+            {edit?.changeAdjustment && !edit.changeComponent && <div className="general-stat-transfer">
+              <button type="button" aria-label={`${label}: átcsoportosítás a passzív értékhez`}
+                onClick={() => edit.changeAdjustment(index, -1)}>−</button>
+              <span aria-label="Aktív módosító">{edit.adjustments[index] > 0 ? "+" : ""}{edit.adjustments[index]}</span>
+              <button type="button" aria-label={`${label}: átcsoportosítás az aktív értékhez`}
+                onClick={() => edit.changeAdjustment(index, 1)}>+</button>
+            </div>}
+          </div>
+        </div>;
+      })}
+      {budget}
+    </section>
+
+    <section className="general-frame general-health" aria-labelledby="general-health-title">
+      <div className="general-health-top">
+        <h2 id="general-health-title"><Icon>♥</Icon> Életerő (ÉP)</h2>
+        <button className="general-frame general-minus" type="button" disabled={!onChangeHealth || current <= 0 || current > maximum}
+          aria-label="Életerő csökkentése" onClick={() => onChangeHealth(-1)}>−</button>
+        {edit?.healthField ?? <output className="general-frame" aria-live="polite">{current} / {maximum} ÉP</output>}
+        <button className="general-frame general-plus" type="button" disabled={!onChangeHealth || current >= maximum || (mode === "player" && !edit)}
+          aria-label="Életerő növelése" onClick={() => onChangeHealth(1)}>+</button>
       </div>
-      <div className="sheet-right">
-        <EleteroPanel current={character.currentFp} maximum={maxHealth(displayed)} savedMaximum={maxHealth(character)} onChange={onChangeHealth} />
-        <section className="parchment-card">
-          <h3>Esszencia</h3>
-          <table className="sheet-resources">
-            <thead><tr><th scope="col">Erőforrás</th><th scope="col">Aktuális</th><th scope="col">Maximum</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Aktív esszencia (Ep)</th><td>{magic.activeEp ?? empty}</td><td>{limits.activeEp}</td></tr>
-              <tr><th scope="row">Esszenciapajzs</th><td>{magic.shield ?? <span title="Az aktuális pajzsérték nincs rögzítve a Mágia oldalon.">{empty}</span>}</td><td>{limits.shield}</td></tr>
-            </tbody>
-          </table>
-          {magic.shield == null && <p className="armor-caption">Az aktuális pajzsérték nincs rögzítve a Mágia oldalon.</p>}
-        </section>
-        <section className="parchment-card">
-          <h3>Egyéb jellemzők</h3>
-          <h4>Előnyök</h4><TraitList items={character.advantages} />
-          <h4>Hátrányok</h4><TraitList items={character.disadvantages} />
-          {edit && <details><summary>Előnyök és hátrányok szerkesztése</summary>{edit.renderTraits()}</details>}
-          <h4>Megjegyzések</h4>
-          {edit ? <textarea aria-label="Megjegyzések" value={edit.notes} onChange={(event) => edit.setNotes(event.target.value)} />
-            : <p className="sheet-notes">{character.equipment?.notes || empty}</p>}
-        </section>
+      <div className="general-wounds">
+        <span>Sebszint: {wounds ?? "—"} / 10</span>
+        <ol aria-label="Sebszint-skála">
+          {Array.from({ length: 10 }, (_, index) => index + 1).map((level) =>
+            <li key={level} className={level <= wounds ? "reached" : undefined} aria-current={level === wounds ? "step" : undefined}>{level}</li>)}
+        </ol>
       </div>
+    </section>
+
+    <section className="general-resources" aria-label="Esszencia">
+      <div className="general-frame"><Icon>♨</Icon><div>Aktuális aktív Ep{edit?.resourceFields?.("activeEp", limits.activeEp) ?? <output>{magic.activeEp ?? "—"} / {limits.activeEp}</output>}</div></div>
+      <div className="general-frame"><Icon>◎</Icon><div>Felszabadítható<output>{limits.release} Ep</output></div></div>
+      <div className="general-frame"><Icon>⛨</Icon><div>Aktuális esszenciapajzs{edit?.resourceFields?.("shield", limits.shield) ?? <output>{magic.shield ?? "—"} / {limits.shield}</output>}</div></div>
+    </section>
+
+    {edit ? editor : <details className="general-frame general-profile" open>
+      <summary><Icon>♟</Icon>Karakter adatai</summary>
+      <dl className="general-frame general-primary">
+        {primary.map(([label, value]) => <Field key={label} label={label} value={value} />)}
+      </dl>
+      <div className="general-details">
+        {[profileFields.slice(0, 4), profileFields.slice(4)].map((group) => <dl key={group[0][0]} className="general-frame">
+          {group.map(([key, label, icon, unit]) => {
+            const value = key === "religion" ? character.religion ?? magic.patron
+              : key === "origin" ? profile.origin || origin : profile[key] ?? character[key];
+            return <Field key={key} label={label} icon={icon}
+              value={value && unit ? `${value} ${unit}` : value} />;
+          })}
+        </dl>)}
+      </div>
+    </details>}
+
+    <div className="general-trait-grid">
+      <TraitList title="Előnyök" items={character.advantages ?? []} values={character.traitValues} icon="❦" tone="positive" />
+      <TraitList title="Hátrányok" items={character.disadvantages ?? []} values={character.traitValues} icon="☠" tone="negative" />
     </div>
-  );
+
+    {edit?.jp}{extra}
+    {character.overrideLog?.length > 0 && <details className="general-frame"><summary>KM-felülírások</summary>
+      <ol>{character.overrideLog.map((entry, index) => <li key={index}>{entry.field} · {entry.before ?? "—"} → {entry.after ?? "—"} · {entry.reason}</li>)}</ol>
+    </details>}
+    {actions}{links}
+    <dialog ref={dialog} className="general-frame general-menu" aria-labelledby="general-menu-title">
+      <h2 id="general-menu-title">Karakterlap menü</h2>
+      <button className="general-frame" type="button" disabled={!onHome} onClick={onHome}>Beállítások</button>
+      <button className="general-frame" type="button" disabled={!onLibrary} onClick={onLibrary}>Mentett karakterek</button>
+      <form method="dialog"><button className="general-frame">Bezárás</button></form>
+    </dialog>
+    <dialog ref={notifications} className="general-frame general-menu" aria-labelledby="general-notices-title">
+      <h2 id="general-notices-title">Értesítések</h2>
+      <p>{onChat ? <button type="button" onClick={onChat}>Üzenetek megnyitása</button> : "Nincs új értesítés."}</p>
+      <form method="dialog"><button className="general-frame">Bezárás</button></form>
+    </dialog>
+  </article>;
 }

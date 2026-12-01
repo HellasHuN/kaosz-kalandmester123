@@ -1,0 +1,17 @@
+[
+  {
+    "id": "teszt-arel", "name": "Arel · Akadémikus", "race": "Ember", "gender": "Férfi", "age": "30",
+    "playStatus": "playing", "stats": [55, 55, 55, 120, 50], "jp": 6000,
+    "skills": { "Mágiaelmélet": 10, "Mágiahasználat (akadémikus)": 10, "Esszenciafelszabadítás": 10 },
+    "magic": { "activeEp": 120, "shield": 20, "acquisitions": [
+      { "spellId": "official:langhivas", "form": "academic" },
+      { "spellId": "official:esoidezes", "form": "academic" },
+      { "spellId": "official:nyomtalan-labak", "form": "academic" }
+    ] }
+  },
+  {
+    "id": "teszt-lena", "name": "Léna · Vándor", "race": "Elf", "subrace": "Erdei elf", "gender": "Nő", "age": "80",
+    "playStatus": "draft", "stats": [45, 60, 59, 50, 56], "jp": 4500,
+    "skills": { "Úszás": 2 }, "equipment": { "items": { "jidori-csillag": 2 }, "notes": "TESZT-felszerelés." }
+  }
+]
