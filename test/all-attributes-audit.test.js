@@ -12,9 +12,11 @@ const handlers=source.slice(first,last);
 const makeEditor=new Function("initial","attributeAdjustmentLimit","clampAttributeAdjustment","shiftComponentOverrides", `
 let stats=[...initial.stats], adjustments=[...initial.adjustments], componentDraft=initial.componentOverrides||[];
 const race=initial.race, limits=initial.limits, kmSheet=initial.kmSheet||false;
-const setStats=v=>{stats=v}, setAdjustments=v=>{adjustments=v}, setComponentDraft=f=>{componentDraft=f(componentDraft)};
+let pending=[];
+const setStats=v=>{pending.push(()=>{stats=v})}, setAdjustments=v=>{pending.push(()=>{adjustments=v})}, setComponentDraft=f=>{pending.push(()=>{componentDraft=f(componentDraft)})};
 ${handlers}
-return { changeStat,changeAdjustment, snapshot:()=>({stats:[...stats],adjustments:[...adjustments],componentOverrides:componentDraft}) };
+const run=(fn,...args)=>{fn(...args);const batch=pending;pending=[];for(const commit of batch)commit();};
+return { changeStat:(...args)=>run(changeStat,...args),changeAdjustment:(...args)=>run(changeAdjustment,...args), snapshot:()=>({stats:[...stats],adjustments:[...adjustments],componentOverrides:componentDraft}) };
 `);
 const getValues=(c,i)=>[0,1,-1].map(d=>effectiveAttribute(c,i,d));
 const cases=[["Állattenyésztés","Bányászat","Földművelés"],["Akrobatika","Bűvészet","Visszatámadás"],["Hallgatózás","Számtan","Emberismeret"],["Esszenciafelszabadítás","Meditáció","Esszenciakontroll"],[]];
@@ -50,7 +52,7 @@ for(const [i,[name,active,passive]] of attributes.entries()){
   e.changeAdjustment(i,1);assert.deepEqual(getValues(e.snapshot(),i),[56,72,40]);
   assert.deepEqual(overrides[i],{1:70,"-1":40});
  });
- test(name+" — skill bonus audit",()=>{
+ if(cases[i].length) test(name+" — skill bonus audit",()=>{
   const c={stats:[55,55,55,55,55],adjustments:[0,0,0,0,0],skillEffectBaseline:{},skills:{}};
   for(let d=0;d<3;d++){
    const skill=cases[i][d];if(!skill)continue;
