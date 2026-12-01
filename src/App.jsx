@@ -41,7 +41,7 @@ import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import "./App.css";
 import { elonyok, hatranyok } from "./elonyokHatranyok.js";
 import {
-  ageOptions, ageStage, allocateStartingStats, races, attributes, attributeAdjustmentLimit, LEGACY_PERCEPTION, characterAdjustments, characterStats, effectiveAttribute,
+  ageOptions, ageStage, allocateStartingStats, races, attributes, attributeAdjustmentLimit, characterAdjustments, characterStats, effectiveAttribute,
   clampAttributeAdjustment,
   perceptionLimits, statLimits, statPoints, isPreviousStatBudget, shiftComponentOverrides,
 } from "./karakterFoeertekek.js";
