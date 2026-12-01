@@ -13,7 +13,7 @@ const makeEditor=new Function("initial","attributeAdjustmentLimit","clampAttribu
 let stats=[...initial.stats], adjustments=[...initial.adjustments], componentDraft=initial.componentOverrides||[];
 const race=initial.race, limits=initial.limits, kmSheet=initial.kmSheet||false;
 let pending=[];
-const setStats=v=>{pending.push(()=>{stats=v})}, setAdjustments=v=>{pending.push(()=>{adjustments=v})}, setComponentDraft=f=>{pending.push(()=>{componentDraft=f(componentDraft)})};
+const setStats=v=>{pending.push(()=>{stats=v})}, setAdjustments=v=>{pending.push(()=>{adjustments=v})}, setComponentDraft=f=>{const v=f(componentDraft);pending.push(()=>{componentDraft=v})};
 ${handlers}
 const run=(fn,...args)=>{fn(...args);const batch=pending;pending=[];for(const commit of batch)commit();};
 return { changeStat:(...args)=>run(changeStat,...args),changeAdjustment:(...args)=>run(changeAdjustment,...args), snapshot:()=>({stats:[...stats],adjustments:[...adjustments],componentOverrides:componentDraft}) };
