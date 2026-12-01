@@ -134,7 +134,7 @@ export function effectiveAttribute(character, index, direction = 0, bonuses = sk
   const base = character.stats?.[index];
   if (!Number.isFinite(base)) return undefined;
   const attribute = attributes[index][direction === 1 ? 1 : direction === -1 ? 2 : 0];
-  const parentBonus = direction && index === 1 ? (bonuses[attributes[index][0]] ?? 0) : 0;
+  const parentBonus = direction && (index === 0 || index === 1) ? (bonuses[attributes[index][0]] ?? 0) : 0;
   return base + direction * (character.adjustments?.[index] ?? 0) + (bonuses[attribute] ?? 0) + parentBonus;
 }
 

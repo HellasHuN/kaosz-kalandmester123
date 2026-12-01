@@ -15,7 +15,7 @@ const publicFiles = new Set(Object.keys(import.meta.glob("../../public/**/*.webp
 const publicAsset = path => publicFiles.has(path) ? `${import.meta.env.BASE_URL}${path}` : undefined;
 const publicFolders = {
   Kódexfüggetlen: "magic-independent", Skarlát: "magic-scarlet", Azúr: "magic-azure",
-  Alabástrom: "magic-alabastrom", Gránit: "granit", Arany: "arany",
+  Alabástrom: "magic-alabastrom", Gránit: "granit", Smaragd: "magic-emerald", Arany: "arany",
 };
 const silverIds = spells.filter(spell => spell.codex === "Ezüst").map(spell => spell.id);
 const effects = {
