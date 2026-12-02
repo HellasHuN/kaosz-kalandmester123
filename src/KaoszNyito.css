@@ -269,17 +269,27 @@
 }
 
 .kn-home .kn-hero {
-  --hero-art: url("/kaosz-nyito/volgy.webp");
+  isolation: isolate;
+  overflow: hidden;
   gap: .75rem;
   margin-inline: 0;
-  padding: clamp(8rem, 27vw, 15rem) .75rem 1.5rem;
+  padding: 31% .75rem 1.5rem;
   border: 1px solid #8e6534;
   border-radius: 1.25rem;
-  background:
-    linear-gradient(180deg, transparent 12%, #090b10bc 44%, #0a0c11 94%),
-    var(--hero-art) center top / min(100%, 40rem) auto no-repeat,
-    radial-gradient(ellipse at 50% 10%, #332316, #090d13 72%);
+  background: #0a0c11;
   box-shadow: inset 0 0 0 3px #110c07, 0 .45rem 1.5rem #0009;
+}
+
+.kn-home .kn-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  aspect-ratio: 3 / 2;
+  background:
+    linear-gradient(180deg, transparent 37%, #0a0c117a 53%, #0a0c11 94%),
+    url("./assets/theme/main-menu-deities.webp") center top / 100% auto no-repeat;
+  pointer-events: none;
 }
 
 .kn-home .kn-brand { margin: 0; }
