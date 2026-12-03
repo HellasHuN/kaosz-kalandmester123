@@ -50,7 +50,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
   const [trainingOpen, setTrainingOpen] = useState(false);
   const [error, setError] = useState("");
   const rows = skillRows(character);
-  const learned = Object.keys(rows).filter((name) => rows[name].level > 0 && name !== devotionSkill);
+  const learned = Object.keys(rows).filter((name) => rows[name].level > 0);
   const pending = Object.keys(rows).filter((name) => rows[name].training);
   const candidate = selected?.name ?? skillCatalog[0];
   const row = rows[candidate] ?? blank;
@@ -83,7 +83,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
   }
 
   const results = [...new Set([...skillCatalog, ...learned])].filter((name) =>
-    (!category || skillEntry(name).category === category) && skillMatches(name, query) &&
+    name !== devotionSkill && (!category || skillEntry(name).category === category) && skillMatches(name, query) &&
     (filter === "all" || (filter === "learned") === Boolean(rows[name]?.level))).sort(compare);
 
   function choose(name, list) {
@@ -295,6 +295,13 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
       <div className="kaosz-row parchment-heading" aria-hidden="true"><span>Jártasság</span><span>Szint</span><span>Fejlesztés</span><span className="table-note-heading">Megjegyzés</span></div>
       {learned.toSorted(compare).map((name) => {
         const item = rows[name];
+        if (name === devotionSkill) return <div key={name} className="kaosz-item">
+          <div className="kaosz-row">
+            <span><SkillArt name={name} /><strong>Elhivatottság</strong></span>
+            <span><b className="skill-rank">{item.level}</b><span className="table-sr">. szint</span></span>
+            <span>—</span><span className="table-note" data-empty={!character.religion && !magic.patron}>{character.religion || magic.patron || "—"}</span>
+          </div>
+        </div>;
         const refinements = genericSpecializations.has(name)
           ? specializationRefinementOptions(character, name).filter((key) => !Object.hasOwn(rows, key)) : [];
         const devotionNotice = devotionPrerequisiteMessage(character.skills, name, item.level, character);

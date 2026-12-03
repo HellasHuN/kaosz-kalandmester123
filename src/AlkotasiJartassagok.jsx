@@ -33,7 +33,7 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
       name === artSkillName(character.racialSpecializations?.artGenre))) : [];
   const remaining = budget == null ? null : budget - costs.total;
 
-  const acquired = Object.entries(character.skills).filter(([name]) => name !== devotionSkill).sort(([a], [b]) => a.localeCompare(b, "hu"));
+  const acquired = Object.entries(character.skills).filter(([name, level]) => name !== devotionSkill || level > 0).sort(([a], [b]) => a.localeCompare(b, "hu"));
   const pendingLevels = pending && levelsFor(pending.name);
   const pendingQuote = pending && quoteCreationSkill(character, budget, pending.name, pending.level, original);
 
@@ -104,6 +104,12 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
             <thead role="rowgroup" className="parchment-heading"><tr role="row"><th scope="col" role="columnheader">Jártasság</th><th scope="col" role="columnheader">Szint</th><th scope="col" role="columnheader">Fejlesztés</th><th scope="col" role="columnheader" className="table-note-heading">Megjegyzés</th></tr></thead>
             <tbody role="rowgroup">
               {acquired.map(([name, level]) => {
+                if (name === devotionSkill) return <tr key={name} role="row">
+                  <th scope="row" role="rowheader">Elhivatottság</th>
+                  <td role="cell" data-label="Szint"><b className="skill-rank">{level}</b></td>
+                  <td role="cell" data-label="Fejlesztés">—</td>
+                  <td role="cell" className="creation-skill-note" data-label="Megjegyzés">{character.religion || character.magic?.patron || "—"}</td>
+                </tr>;
                 const editable = creationSkillNames.includes(name) && !character.skillTraining?.[name];
                 const item = specialization(name);
                 const racial = character.racialSpecializations;
