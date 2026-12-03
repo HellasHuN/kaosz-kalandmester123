@@ -30,7 +30,8 @@ export const forms = {
 export function readMagic(character) {
   return {
     activeEp: null, shield: null, academicCodices: [], sacredCodices: [],
-    castingLog: [], patron: "", druid: false, shaman: false, evilPriest: false, acquisitions: [], restrictedSpells: [], ...character.magic,
+    castingLog: [], druid: false, shaman: false, evilPriest: false, acquisitions: [], restrictedSpells: [], ...character.magic,
+    patron: character.magic?.patron?.trim() || character.religion?.trim() || "",
   };
 }
 
@@ -104,6 +105,7 @@ export function formRequirements(character, magic, form) {
       return [];
     case "sacred":
       return [
+        ...(magic.sacredRightsPatron && magic.sacredRightsPatron !== magic.patron ? ["A jogosultságok más papsághoz tartoznak."] : []),
         ...(!magic.patron.trim() ? ["A Mesélőnek rögzítenie kell az istenséget vagy papságot."] : []),
         ...(!skills["Elhivatottság*"] ? ["Szükséges jártasság: Elhivatottság."] : []),
       ];

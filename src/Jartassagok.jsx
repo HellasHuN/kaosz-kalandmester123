@@ -1,6 +1,7 @@
 import { approveCharacterOverrides } from "./characterOverrides.js";
 import { useState } from "react";
-import { devotionError, devotionSkill } from "./elhivatottsag.js";
+import { DevotionPatron } from "./VallasValaszto.jsx";
+import { devotionPatron, devotionError, devotionSkill } from "./elhivatottsag.js";
 import { maxHealth } from "./eletero.js";
 import { conditionalPrerequisites, devotionPrerequisiteMessage, learningMethods, skillPrerequisiteMessage, firstInvalidSkillChange, verifiedPrerequisites } from "./jartassagElofeltetelek.js";
 import { cancelTraining, changeDevotionInPlay, committedJp, completeTraining, firstInvalidTrainingChange, serializeSkills, skillRows, trainingQuote } from "./jartassagFejlesztes.js";
@@ -43,6 +44,7 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
   const [selected, select] = useState(null);
   const [target, setTarget] = useState(null);
   const [method, setMethod] = useState("mentor");
+  const [patron, setPatron] = useState(null);
   const [panel, setPanel] = useState("");
   const catalogOpen = ["catalog", "filter", "devotion"].includes(panel);
   const [trainingOpen, setTrainingOpen] = useState(false);
@@ -167,10 +169,11 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
     const fields = new FormData(event.currentTarget);
     const level = Number(fields.get("rank"));
     const approved = fields.has("approved");
-    const invalid = devotionError(character, level, approved);
+    const updated = { ...character, ...devotionPatron(character, patron ?? magic.patron) };
+    const invalid = devotionError(updated, level, approved);
     if (invalid) { setError(invalid); return; }
     const current = rows[devotionSkill] ?? blank;
-    if (save(devotionSkill, changeDevotionInPlay(character, current, level, approved))) setPanel("catalog");
+    if (save(devotionSkill, changeDevotionInPlay(updated, current, level, approved), updated)) setPanel("catalog");
   }
 
   function toggle(name) {
@@ -245,12 +248,13 @@ export default function Jartassagok({ character, onSave, onNavigate, editing = f
       }}>+ Új jártasság</button>
     {!creation && !editing && <p id="skill-edit-required">Új jártasság felvételéhez kapcsold be a Szerkesztést.</p>}
     {!creation && catalogOpen && <>
-    <button className="kaosz-devotion kaosz-active" onClick={() => { setPanel(panel === "devotion" ? "catalog" : "devotion"); setError(""); }} aria-expanded={panel === "devotion"}>
+    <button className="kaosz-devotion kaosz-active" onClick={() => { setPatron(null); setPanel(panel === "devotion" ? "catalog" : "devotion"); setError(""); }} aria-expanded={panel === "devotion"}>
       <span aria-hidden="true">✵</span><span><strong>Elhivatottság</strong>
         <small>{character.religion || magic.patron || "Istenség vagy papság"} · {rows[devotionSkill]?.level ?? 0}. szint</small>
       </span><span aria-hidden="true">›</span>
     </button>
     {panel === "devotion" && editing && <form className="kaosz-inset kaosz-form" onSubmit={devotion}>
+      <DevotionPatron value={patron ?? magic.patron} original={magic.patron} onChange={setPatron} />
       <label>Elhivatottság szintje<input name="rank" type="number" min="0" max="10" required defaultValue={rows[devotionSkill]?.level ?? 0} /></label>
       <label><input name="approved" type="checkbox" required /> A Kalandmester jóváhagyta a szintet.</label>
       <button type="submit">Mentés</button>

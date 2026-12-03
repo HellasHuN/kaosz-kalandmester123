@@ -1,5 +1,6 @@
 import { rememberViewValue } from "./teszt/useApplicationNavigation.js";
 import { devotionSkill } from "./elhivatottsag.js";
+import { DevotionPatron } from "./VallasValaszto.jsx";
 import ElhivatottsagValaszto from "./ElhivatottsagValaszto.jsx";
 import { Fragment, useState } from "react";
 import { skillPrices } from "./jpSzamitas.js";
@@ -13,7 +14,7 @@ import { artSkillName, genericSpecializations, racialWeaponTraining, specializat
   specializationLearningRank, specializationRefinementOptions } from "./jartassagSzakosodasok.js";
 import "./Jartassagok.css";
 
-export default function AlkotasiJartassagok({ character, budget, costs, grants, racialGrants, trainingGrants, original, onChange, onClarify, onPackageChange, onAcademicCodex, viewMemory, catalogOpen = true }) {
+export default function AlkotasiJartassagok({ character, budget, costs, grants, racialGrants, trainingGrants, original, onChange, onClarify, onPackageChange, onAcademicCodex, onPatron, viewMemory, catalogOpen = true }) {
   const [expandedSkill, setExpandedSkill] = useState(null);
   const [pendingCodex, setPendingCodex] = useState(null);
   const [query, updateQuery] = useState(viewMemory?.creationSkillsQuery ?? "");
@@ -158,6 +159,7 @@ export default function AlkotasiJartassagok({ character, budget, costs, grants, 
         </div>
         </section>
         {catalogOpen && remaining != null && <section className="creation-devotion" aria-label="Elhivatottság">
+          <DevotionPatron value={character.religion} original={original?.religion || original?.magic?.patron} onChange={onPatron} />
           <ElhivatottsagValaszto creation level={character.skills[devotionSkill] ?? 0}
             maximum={creationSkillLimit(character, devotionSkill)} onChange={(level, approved) => change(devotionSkill, level, approved)} />
         </section>}

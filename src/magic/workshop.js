@@ -3,7 +3,7 @@ import { editionQuote } from "./editionParameters.js";
 import { airCost, airSpellsById } from "../alabastrom/rules.js";
 import { spells } from "../varazslatAdatok.js";
 import {
-  academicMagicTrial, availableMagicEp, blackOverflowApproved, finishSacredSpell, magicLimits, recordAcquisition,
+  formRequirements, academicMagicTrial, availableMagicEp, blackOverflowApproved, finishSacredSpell, magicLimits, recordAcquisition,
   sacredMagicTrial, spellAccess, spellCost, spellReadiness,
 } from "../magiaSzabalyok.js";
 import { percentileResult } from "../teszt/trials.js";
@@ -25,12 +25,22 @@ export function codexStatus(codex, entries = catalog) {
 
 const fold = (value) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("hu");
 
+export function workshopForms(character, magic) {
+  const paths = ["academic", "sacred", "free"].filter(form =>
+    formRequirements(character, magic, form).length === 0 &&
+    (form !== "sacred" || catalog.some(spell => spellAccess(character, magic, spell, form).allowed)));
+  return paths.length ? paths : ["practical"];
+}
+
 export function getRows(character, magic, { query = "", codex = codexOrder[0], type = "", known = false, form = "academic", km = false, testAccess = false } = {}) {
   const needle = fold(query.trim());
-  return catalog.filter(spell => (codex === codexOrder[0] || spell.codex === codex) &&
+  const source = form === "practical" ? spells.filter(spell => spell.codex === "Praktikus mágia") : catalog;
+  return source.filter(spell => (codex === codexOrder[0] || spell.codex === codex) &&
       (!type || spell.type === type) && fold(`${spell.name} ${spell.codex} ${spell.type}`).includes(needle))
     .flatMap(spell => {
       const access = spellAccess(character, magic, spell, form, { testAccess });
+      if (form === "practical" && !(access.allowed && (access.recorded || access.fromScroll))) return [];
+      if (form === "sacred" && !access.allowed) return [];
       const understood = access.recorded || access.temporary || !access.needsAcquisition || form === "sacred";
       return (access.allowed || access.recorded || km) && (!known || understood) ? [{ spell, access, understood }] : [];
     });

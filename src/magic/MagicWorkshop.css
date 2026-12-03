@@ -334,3 +334,10 @@ body:has(.mw) {
 @media (max-width: 600px) {
   .mw-codices button { flex-basis: 6.35rem; padding-inline: .35rem; font-size: .76rem; }
 }
+
+@media (max-width: 600px) {
+  .mw-hero { grid-template-columns: 67px minmax(0, 1fr); }
+  .mw-hero label { grid-column: 1 / -1; }
+  .mw-hero select { width: 100%; }
+  .air-tabs label { flex-basis: 100%; }
+}

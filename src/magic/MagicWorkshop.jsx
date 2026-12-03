@@ -10,7 +10,9 @@ import { readMagic } from "../magiaSzabalyok.js";
 import { readPercentileRoll } from "../teszt/dice.js";
 import { codexEdition, editionArtwork } from "./codexEditions.js";
 import { adjudicateCast, canGrantFormula, catalog, castPreview, codexOrder, codexStatus, getRows, grantFormula,
-  requestFormula, resolveCast } from "./workshop.js";
+  workshopForms, requestFormula, resolveCast } from "./workshop.js";
+import { SpellDetails } from "../Magia.jsx";
+import { freeEnergyStatus, freeMagicTrial } from "../magiaSzabalyok.js";
 import book from "./independent-assets/open-grimoire.webp";
 import { spellArt, codexArt, spellText } from "./standaloneArtwork.js";
 import "./MagicWorkshop.css";
@@ -28,7 +30,7 @@ const editionThemes = {
   Kígyókő: [Gem, "Tudatmágia", "#93d6b4", "#12282b"],
   Arany: [Sun, "Jóslás és érzékelés", "#ecc97d", "#312413"],
 };
-const forms = { academic: "Akadémikus mágia", sacred: "Szakrális mágia" };
+const forms = { academic: "Akadémikus mágia", sacred: "Szakrális mágia", free: "Szabadmágia", practical: "Rigmusok és mondókák" };
 
 function artwork(spell) {
   const edition = codexEdition(spell.codex);
@@ -257,8 +259,13 @@ function SpellCard({ row, character, magic, form, km, creation, update, editionR
   </div>;
 }
 
-export default function MagicWorkshop({ character, codex = codexOrder[0], onCodex, km = false, editing = false, creation = false, onUpdate, onResources }) {
+export default function MagicWorkshop({ character, codex: selectedCodex = codexOrder[0], onCodex, km = false, editing = false, creation = false, onUpdate, onResources }) {
   const magic = { castingLog: [], ...readMagic(character) };
+  const paths = workshopForms(character, magic);
+  const [choice, setForm] = useState(null);
+  const form = paths.includes(choice) ? choice : paths[0];
+  const bookPath = form === "academic" || form === "sacred";
+  const codex = bookPath ? selectedCodex : codexOrder[0];
   const ownView = codex !== codexOrder[0];
   const airView = codex === "Alabástrom";
   const edition = editionThemes[codex];
@@ -267,7 +274,7 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
   const theme = edition && { "--book-accent": edition[2], "--book-shadow": edition[3],
     "--book-cover": cover ? `url("${cover}")` : undefined,
     "--book-backdrop": independent ? `url("${independentBackdrop}")` : undefined };
-  const [form, setForm] = useState("academic");
+
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
   const [filters, setFilters] = useState(false);
@@ -299,12 +306,12 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
     <header className="mw-title"><h1>Mágia</h1></header>
     {!ownView && <section className="mw-hero">
       <img src={ownView ? codexArt(codex) ?? book : book} width="160" height="106" alt="" />
-      <div><h2>{ownView ? `${codex} kódex` : forms[form]}</h2><p>Választott kódex <strong>{codex}</strong></p><p>{character.name}</p></div>
+      <div><h2>{ownView ? `${codex} kódex` : forms[form]}</h2>{bookPath && <p>Választott kódex <strong>{codex}</strong></p>}<p>{character.name}</p></div>
       <label>Mágiaút<select value={form} onChange={event => { setForm(event.target.value); changeCodex(codex); }}>
-        {Object.entries(forms).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+        {paths.map(key => <option key={key} value={key}>{forms[key]}</option>)}
       </select></label>
     </section>}
-    <CodexStrip codex={codex} onChange={changeCodex} />
+    {bookPath && <CodexStrip codex={codex} onChange={changeCodex} />}
     {!ownView && <>
     <dl className="mw-resources">
       {[["Aktív Ep", magic.activeEp], ["Esszenciapajzs", magic.shield], ["Felszabadítható Ep", limits.release],
@@ -365,7 +372,24 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
       history.open = true;
       history.scrollIntoView();
     }}>Mágiaelőzmények</button>
-    {ownView ? <AlabastromCodex key={codex} character={character} form={form} setForm={setForm} testAccess={!creation}
+    {form === "free" && <section className="mw-settings"><h3>KM által elbírált hatások</h3>
+      {(magic.freeEffects ?? []).map(effect => <p key={effect.id}><strong>{effect.name}</strong> · {effect.description}
+        {" · "}{effect.ep} Ep · Nehézség: {effect.difficulty} · Célszám: {freeMagicTrial(character, effect.difficulty).target ?? "KM"}
+        {" "}{freeEnergyStatus(character, magic, effect.ep)?.reasons.join(" ")}</p>)}
+      {km && editing && <form className="mw-parameters" onSubmit={event => {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        const effect = { id: crypto.randomUUID(), name: fields.get("name").trim(), description: fields.get("description").trim(),
+          difficulty: Number(fields.get("difficulty")), ep: Number(fields.get("ep")) };
+        if (effect.name && effect.description && update(previous => ({ ...previous, freeEffects: [...(previous.freeEffects ?? []), effect] }))) event.currentTarget.reset();
+      }}>
+        <label>Hatás neve<input name="name" required /></label><label>Hatás leírása<textarea name="description" required /></label>
+        <label>Végleges nehézség<input name="difficulty" type="number" min="1" required /></label>
+        <label>Végleges Ep-igény<input name="ep" type="number" min="0" step="any" required /></label>
+        <button>Szabadmágikus hatás hozzáadása</button>
+      </form>}
+    </section>}
+    {ownView ? <AlabastromCodex paths={paths} labels={forms} key={codex + form} character={character} form={form} setForm={setForm} testAccess={!creation}
       {...(!airView && {
         entries: catalog.filter(spell => spell.codex === codex)
           .map(spell => ({ ...spell, effect: spellText(spell, true) })),
@@ -380,7 +404,7 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
       }} /> : <div className="mw-catalog-layout">
     <div className="mw-catalog-index" data-scroll-catalog={!ownView}>
     <div className="mw-columns" aria-hidden="true"><span>Varázslat</span><span>Nehézség</span><span>Ep-igény</span><span /></div>
-    {missing ? <p>A kódexhez még nincs ellenőrzött adatmodul.</p> : rows.length === 0 && <p>Nincs megjeleníthető varázslat.</p>}
+    {missing ? <p>A kódexhez még nincs ellenőrzött adatmodul.</p> : rows.length === 0 && <p>{form === "practical" ? "Nincs megtanult rigmus vagy használható mondóka-pergamen." : "Nincs megjeleníthető varázslat."}</p>}
     <ul className="mw-spells" aria-label="Varázslatok" tabIndex={ownView ? undefined : 0}>
       {rows.map(row => {
         const { spell } = row;
@@ -388,8 +412,8 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
         return <li key={spell.id} className={expanded ? "mw-expanded" : undefined}>
           <button type="button" className="mw-row" aria-expanded={expanded} onClick={() => setSelected(expanded ? null : spell.id)}>
             <span className="mw-row-name"><img src={artwork(spell)} alt="" loading="lazy" width="42" height="42" />
-              <span><strong>{spell.name} {row.understood && <span className="mw-star" aria-label="Ismert">★</span>}</strong>
-                <small>{spell.codex} · {row.access.temporary ? "Ismert (TESZT)" : row.understood ? "Ismert" : "Elsajátításra vár"}</small></span></span>
+              <span><strong>{spell.name} {row.understood && form !== "free" && <span className="mw-star" aria-label="Ismert">★</span>}</strong>
+                <small>{spell.codex} · {row.access.temporary ? "Ismert (TESZT)" : form === "free" ? "Hatásminta" : row.access.fromScroll ? "Birtokolt pergamen" : row.understood ? "Ismert" : "Elsajátításra vár"}</small></span></span>
             <span>{spell.difficulty ?? "—"}</span><span>{costLabel(spell.ep)}</span><span aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
           </button>
 
@@ -398,7 +422,8 @@ export default function MagicWorkshop({ character, codex = codexOrder[0], onCode
     </ul>
     </div>
     {selectedRow && <div className="mw-selected-detail">
-      <SpellCard key={`${selectedRow.spell.id}:${form}`} row={selectedRow} {...{ character, magic, form, km, creation, update }} />
+      {!bookPath ? <SpellDetails key={selectedRow.spell.id + form} spell={selectedRow.spell}
+        {...{ character, magic, form }} gm={km} editing={false} /> : <SpellCard key={`${selectedRow.spell.id}:${form}`} row={selectedRow} {...{ character, magic, form, km, creation, update }} />}
     </div>}
     </div>}
     <details className="mw-history" id="magiaelozmenyek">

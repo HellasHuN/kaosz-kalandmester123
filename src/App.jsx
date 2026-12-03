@@ -17,7 +17,7 @@ import "./teszt/mobileHome.css";
 import { markConversationRead, readAdventure, sampleCharacter, unreadMessages, writeAdventure } from "./teszt/localAdventure.js";
 import "./teszt/testMode.css";
 import { persistCharacterStatus, planCharacterImport, readCharacters, writeCharacters } from "./karakterMentes.js";
-import { devotionError, devotionSkill } from "./elhivatottsag.js";
+import { devotionPatron, devotionError, devotionSkill } from "./elhivatottsag.js";
 import { ancestryValidation, creationGenderOptions, fixedParentRace, getBreedingStatus } from "./szarmazas.js";
 import { speedByRace } from "./gyorsasag.js";
 import VallasValaszto from "./VallasValaszto.jsx";
@@ -535,8 +535,12 @@ function saveCharacter({ notify = true } = {}) {
     alert("Az életerő nem haladhatja meg a módosított maximumot.");
     return false;
   }
-  const originalMagic = readMagic(existingCharacter ?? {});
-  const nextMagic = { ...originalMagic, ...resourceDraft };
+  const originalMagic = readMagic(creationEditable ? creationCharacter : existingCharacter ?? {});
+  const religionChanged = religion !== savedFields.religion;
+  const followsPatron = (creationEditable ? creationCharacter : existingCharacter)?.skills?.[devotionSkill] > 0 || originalMagic.patron;
+  const changedPatron = religionChanged && followsPatron
+    ? devotionPatron({ ...existingCharacter, magic: originalMagic }, religion.trim()).magic : null;
+  const nextMagic = { ...(changedPatron ?? originalMagic), ...resourceDraft };
   if (Object.keys(resourceDraft).length) {
     const maximum = magicLimits(updatedCharacter);
     const available = availableMagicEp(updatedCharacter, nextMagic);
@@ -571,7 +575,7 @@ function saveCharacter({ notify = true } = {}) {
       profile: { ...existingCharacter?.profile, ...Object.fromEntries(profileChanges.map(([key, value]) => [key, value.trim()])) },
     }),
     ...(healthDraft != null && { currentFp: healthDraft }),
-    ...(Object.keys(resourceDraft).length > 0 && { magic: nextMagic }),
+    ...((changedPatron || Object.keys(resourceDraft).length > 0) && { magic: nextMagic }),
     id: existingCharacter?.id ?? Date.now(),
     name: name.trim(),
     age,
@@ -1732,7 +1736,10 @@ setAncestry((previous) => ({
           creationEditable && creationTab !== "details" ?
             <CharacterWorkspace mode="creation" className="character-creation" character={creationIdentity} header={creationHeader} links={creationLinks}>
               {creationTab === "skills" ? <Jartassagok character={creationCharacter} creation>
-                {({ catalogOpen }) => <AlkotasiJartassagok catalogOpen={catalogOpen} viewMemory={navigation.viewMemory} character={creationCharacter} budget={creationBudget} costs={creationCosts} grants={creationGrants} racialGrants={racialSkills}
+                {({ catalogOpen }) => <AlkotasiJartassagok onPatron={value => {
+                  setReligion(value);
+                  setCreationExtras(previous => ({ ...previous, magic: devotionPatron(creationCharacter, value).magic }));
+                }} catalogOpen={catalogOpen} viewMemory={navigation.viewMemory} character={creationCharacter} budget={creationBudget} costs={creationCosts} grants={creationGrants} racialGrants={racialSkills}
             trainingGrants={trainingGrants} onPackageChange={changeTrainingPackage}
             original={creationOriginal} onAcademicCodex={(codex) => {
               const academicSpecialization = selectAcademicCodex(creationCharacter.magic?.academicSpecialization, codex);

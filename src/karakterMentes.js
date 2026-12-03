@@ -41,7 +41,7 @@ function validMagic(magic) {
     })),
   }) &&
     Object.entries({
-      patron: isText, academicCodices: stringList, sacredCodices: stringList,
+      patron: isText, sacredRightsPatron: isText, academicCodices: stringList, sacredCodices: stringList,
       acquisitions: arrayOf((entry) => spellReference(entry) &&
         hasFields(entry, { ep: isNonnegative, units: isNonnegative, target: isRecord })),
       castingLog: arrayOf(entry => isRecord(entry) && isId(entry.id) && isText(entry.spellName) &&

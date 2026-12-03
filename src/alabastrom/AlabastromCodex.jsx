@@ -32,7 +32,7 @@ function SpellDetails({ spell, trial, onCast, artwork, labelCost }) {
   </article>;
 }
 
-export default function AlabastromCodex({ character, form, setForm, renderCasting, preview, testAccess,
+export default function AlabastromCodex({ character, form, paths, labels, setForm, renderCasting, preview, testAccess,
   entries = airSpells, title = "Alabástrom kódex", school = "Légmágia", icon: Icon = Wind, theme, artwork, labelCost }) {
   const [selected, select] = useState(entries[0]?.id);
   const [query, search] = useState("");
@@ -43,6 +43,7 @@ export default function AlabastromCodex({ character, form, setForm, renderCastin
   const magic = readMagic(character);
   const limits = magicLimits(character);
   const access = spell => spellAccess(character, magic, spell, form, { testAccess });
+  if (form === "sacred") entries = entries.filter(spell => access(spell).allowed);
   const knows = spell => {
     const permission = access(spell);
     return permission.recorded || permission.temporary;
@@ -65,7 +66,7 @@ export default function AlabastromCodex({ character, form, setForm, renderCastin
       <button type="button" aria-pressed={!book} onClick={() => setBook(false)}><Cloud /> Varázslatok</button>
       <button type="button" aria-pressed={book} onClick={() => setBook(true)}><BookOpen /> Varázskönyv</button>
       <label>Mágiaforma <select value={form} onChange={event => { setForm(event.target.value); setCasting(false); }}>
-        <option value="academic">Akadémikus</option><option value="sacred">Szakrális</option>
+        {paths.map(path => <option key={path} value={path}>{labels[path]}</option>)}
       </select></label>
     </nav>
     {book ? <section className="air-paper air-book">

@@ -79,7 +79,7 @@ function spellArtwork(spell) {
   return `${import.meta.env.BASE_URL}${folder}/${spell.id.slice("official:".length)}.webp`;
 }
 
-function SpellDetails({ spell, character, magic, form, gm, editing, onChange, onCast, independent = false, scarlet = false, azure = false, edition }) {
+export function SpellDetails({ spell, character, magic, form, gm, editing, onChange, onCast, independent = false, scarlet = false, azure = false, edition }) {
   const illustrated = independent || scarlet || azure || Boolean(edition);
   const playerCasting = form === "academic";
   const knownFpCost = spell.fp == null || spell.fp === 0;

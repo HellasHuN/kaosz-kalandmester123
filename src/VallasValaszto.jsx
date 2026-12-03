@@ -17,14 +17,22 @@ const pantheons = [
   ]],
 ];
 
-export default function VallasValaszto({ value, onChange, original }) {
+export function DevotionPatron({ value, original, onChange }) {
+  const group = pantheons.find(([, names]) => names.includes(value));
+  return <label>Követett istenség vagy papság
+    <VallasValaszto value={value} original={original} onChange={onChange} devotion />
+    {value && <small>{value}{group && ` · ${group[0]}`}</small>}
+  </label>;
+}
+
+export default function VallasValaszto({ value, onChange, original, devotion = false }) {
   const saved = original || value;
   const legacy = saved && !pantheons.some(([, names]) => names.includes(saved));
   return (
     <select aria-label="Vallás" className="religion-select" value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="">Nincs megadva</option>
       {legacy && <option value={saved}>{saved} (mentett érték)</option>}
-      {pantheons.map(([label, names]) => (
+      {(devotion ? [pantheons[0], pantheons[2], pantheons[1]] : pantheons).map(([label, names]) => (
         <optgroup key={label} label={label}>
           {names.map((name) => <option key={name} value={name}>{name}</option>)}
         </optgroup>
