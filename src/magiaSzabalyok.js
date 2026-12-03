@@ -202,7 +202,7 @@ export function spellCost(spell, form, { units, target, approvedEp, referenceSpe
 
 const spellsById = new Map(spells.map((spell) => [spell.id, spell]));
 
-function reservedEp(entry) {
+export function reservedEp(entry) {
   if (Number.isFinite(entry.ep) && entry.ep >= 0) return entry.ep;
   const spell = spellsById.get(entry.spellId);
   return spell && entry.ep == null ? spellCost(spell, "sacred", entry).ep : null;

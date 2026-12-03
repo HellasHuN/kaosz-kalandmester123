@@ -1,0 +1,90 @@
+.mw :is(.path-sanctuary,.path-workbench,.path-vortex) {
+  border: 1px solid var(--path-edge);
+  background: #121719;
+  border-radius: 8px;
+  min-width: 0;
+}
+.mw[data-path="sacred"] { --path-edge: #a9894d; --path-ink: #ffdfa2; }
+.mw[data-path="free"] { --path-edge: #799885; --path-ink: #e3edc3; }
+.mw[data-path="wild"] { --path-edge: #8793b4; --path-ink: #dbdeff; }
+.mw :is(.path-altar,.path-desk,.path-storm) {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1rem,3vw,2rem);
+  color: var(--path-ink);
+}
+.mw :is(.path-altar,.path-desk,.path-storm) h2 {
+  color: var(--path-ink);
+  font-size: clamp(1.55rem,4vw,2.2rem);
+  margin-bottom: .25rem;
+}
+.mw :is(.path-altar,.path-desk,.path-storm) label { display: grid; gap: .2rem; font-size: .91rem; }
+.mw .path-altar {
+  text-align: center;
+  grid-template-columns: 1fr;
+  justify-items: center;
+  gap: .4rem;
+  border-top: 3px double var(--path-edge);
+  background: radial-gradient(ellipse at top,#4e452abf,#131711db 75%),url("../emerald/assets/sacred-forest.webp") center 44% / cover;
+}
+.mw .path-reservations { padding: 1rem; text-align: center; }
+.mw .path-reservations ul { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; list-style: none; padding: 0; }
+.mw .path-reservations li { display: grid; padding: .5rem; border-bottom: 1px solid var(--path-edge); }
+.mw .path-reservations :is(ul,p) { margin-top: .5rem; }
+.mw .path-reservations small { color: var(--path-ink); }
+.mw .path-desk {
+  background: linear-gradient(90deg,#0b211af2,#202a23e8 65%,#101a16e3),url("./independent-ui/vault.webp") center / cover;
+  border-bottom: 1px solid var(--path-edge);
+}
+.mw .path-notebook { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.4fr); }
+.mw .path-notebook > * { padding: 1rem; min-width: 0; }
+.mw .path-notebook > div { border-right: 1px solid var(--path-edge); background: #1b231df2; }
+.mw .path-notebook .mw-resources { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: .7rem; border: 0; background: transparent; }
+.mw .path-notebook .mw-resources div { border: 0; }
+.mw .path-storm {
+  background: linear-gradient(100deg,#14192ce6,#20243ba8,#171e2eef),url("./azure-assets/whirlpool-vault.webp") center / cover;
+  border-bottom: 1px solid var(--path-edge);
+}
+.mw .path-risk { display: flex; align-items: center; gap: .8rem; padding: .9rem 1rem; background: #292032; }
+.mw .path-risk svg { flex: none; color: #ecc6a5; }
+.mw .path-vortex .mw-effects { padding: 1rem; }
+.mw .mw-effects { display: grid; align-content: start; gap: .55rem; border: 0; min-width: 0; }
+.mw .mw-effects form > * { min-width: 0; max-width: 100%; }
+.mw .mw-effects :is(input,textarea) { width: 100%; }
+.mw .path-catalog-title { color: var(--path-ink); margin-top: .7rem; }
+.mw[data-path="free"] .mw-spells {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-auto-rows: minmax(5.5rem,auto);
+}
+.mw[data-path="free"] .mw-columns { display: none; }
+.mw[data-path="free"] button.mw-row {
+  display: grid; grid-template-columns: 1fr auto; gap: .15rem .5rem; align-content: center; padding: .55rem;
+}
+.mw[data-path="free"] .mw-row-name { grid-column: 1/-1; }
+.mw[data-path="free"] .mw-row > :nth-child(2) { text-align: left; font-size: .85rem; }
+.mw[data-path="free"] .mw-row > :nth-child(2)::before { content: "Nehézség "; }
+.mw[data-path="free"] .mw-row > :last-child { display: none; }
+@media (max-width: 600px) {
+  .mw :is(.path-altar,.path-desk,.path-storm) label { grid-column: 1/-1; width: 100%; }
+  .mw :is(.path-desk,.path-storm) { grid-template-columns: auto minmax(0,1fr); gap: .55rem; }
+  .mw .path-notebook { grid-template-columns: minmax(0,1fr); }
+  .mw .path-notebook > div { border-right: 0; border-bottom: 1px solid var(--path-edge); }
+  .mw .path-notebook .mw-resources { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .mw[data-path="free"] .mw-spells { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 420px) {
+  .mw :is(.path-sanctuary,.path-notebook,.path-vortex) .mw-resources {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .mw :is(.path-sanctuary,.path-notebook,.path-vortex) .mw-resources > div { min-width: 0; }
+}
+@media (max-width: 600px) {
+  .mw:is([data-path="sacred"],[data-path="free"],[data-path="wild"]) .mw-toolbar {
+    grid-template-columns: auto minmax(0,1fr);
+  }
+  .mw:is([data-path="sacred"],[data-path="free"],[data-path="wild"]) .mw-toolbar input {
+    grid-column: 1/-1;
+  }
+}
