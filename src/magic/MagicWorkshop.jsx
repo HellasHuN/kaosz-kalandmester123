@@ -12,7 +12,7 @@ import { codexEdition, editionArtwork } from "./codexEditions.js";
 import { adjudicateCast, canGrantFormula, catalog, castPreview, codexOrder, codexStatus, getRows, grantFormula,
   workshopForms, requestFormula, resolveCast } from "./workshop.js";
 import { SpellDetails } from "../Magia.jsx";
-import { freeEnergyStatus, freeMagicTrial } from "../magiaSzabalyok.js";
+import { freeEnergyStatus, freeMagicTrial, wildEnergyStatus, spellCost } from "../magiaSzabalyok.js";
 import book from "./independent-assets/open-grimoire.webp";
 import { spellArt, codexArt, spellText } from "./standaloneArtwork.js";
 import "./MagicWorkshop.css";
@@ -30,7 +30,7 @@ const editionThemes = {
   Kígyókő: [Gem, "Tudatmágia", "#93d6b4", "#12282b"],
   Arany: [Sun, "Jóslás és érzékelés", "#ecc97d", "#312413"],
 };
-const forms = { academic: "Akadémikus mágia", sacred: "Szakrális mágia", free: "Szabadmágia", practical: "Rigmusok és mondókák" };
+const forms = { academic: "Akadémikus mágia", sacred: "Szakrális mágia", free: "Szabadmágia", wild: "Vadmágia", practical: "Rigmusok és mondókák" };
 
 function artwork(spell) {
   const edition = codexEdition(spell.codex);
@@ -264,6 +264,9 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
   const paths = workshopForms(character, magic);
   const [choice, setForm] = useState(null);
   const form = paths.includes(choice) ? choice : paths[0];
+  const wild = form === "wild";
+  const effectPath = wild || form === "free";
+  const effectsField = wild ? "wildEffects" : "freeEffects";
   const bookPath = form === "academic" || form === "sacred";
   const codex = bookPath ? selectedCodex : codexOrder[0];
   const ownView = codex !== codexOrder[0];
@@ -372,21 +375,33 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
       history.open = true;
       history.scrollIntoView();
     }}>Mágiaelőzmények</button>
-    {form === "free" && <section className="mw-settings"><h3>KM által elbírált hatások</h3>
-      {(magic.freeEffects ?? []).map(effect => <p key={effect.id}><strong>{effect.name}</strong> · {effect.description}
-        {" · "}{effect.ep} Ep · Nehézség: {effect.difficulty} · Célszám: {freeMagicTrial(character, effect.difficulty).target ?? "KM"}
-        {" "}{freeEnergyStatus(character, magic, effect.ep)?.reasons.join(" ")}</p>)}
+    {effectPath && <section className="mw-settings">
+      {wild && <>
+        <p>Az Esszenciakontroll szintjét a Smaragd Táblán kell a hatás nehézségével összevetni.</p>
+        <details><summary>Visszahatás és túlcsordulás</summary>
+          <p>Sikertelen varázsláskor a tervezett hatás Ep-je elvész. A visszahatást a Mesélő a Spontán Mágia Táblázat alapján állapítja meg. A spontán kitöréshez külön sorspróba tartozik.</p>
+          <p>A Varázserő maximuma feletti hatás túlcsordulást igényel. Az esszenciaszörnyek a próba eredményétől függetlenül támadnak. Az esszenciaörvény érzékeléséhez 7. szintű Zónaérzékelés szükséges.</p>
+        </details>
+      </>}
+      <h3>KM által elbírált hatások</h3>
+      {(magic[effectsField] ?? []).map(effect => <p key={effect.id}><strong>{effect.name}</strong> · {effect.description}
+        {" · "}{effect.ep} Ep · Nehézség: {effect.difficulty}
+        {!wild && <> · Célszám: {freeMagicTrial(character, effect.difficulty).target ?? "KM"}</>}
+        {" "}{(wild ? wildEnergyStatus : freeEnergyStatus)(character, magic, effect.ep)?.reasons.join(" ")}
+        {wild && km && editing && <button type="button" onClick={() => update(previous => ({
+          ...previous, wildEffects: previous.wildEffects.filter(item => item.id !== effect.id),
+        }))}>Hatás törlése</button>}</p>)}
       {km && editing && <form className="mw-parameters" onSubmit={event => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
         const effect = { id: crypto.randomUUID(), name: fields.get("name").trim(), description: fields.get("description").trim(),
           difficulty: Number(fields.get("difficulty")), ep: Number(fields.get("ep")) };
-        if (effect.name && effect.description && update(previous => ({ ...previous, freeEffects: [...(previous.freeEffects ?? []), effect] }))) event.currentTarget.reset();
+        if (effect.name && effect.description && update(previous => ({ ...previous, [effectsField]: [...(previous[effectsField] ?? []), effect] }))) event.currentTarget.reset();
       }}>
         <label>Hatás neve<input name="name" required /></label><label>Hatás leírása<textarea name="description" required /></label>
         <label>Végleges nehézség<input name="difficulty" type="number" min="1" required /></label>
         <label>Végleges Ep-igény<input name="ep" type="number" min="0" step="any" required /></label>
-        <button>Szabadmágikus hatás hozzáadása</button>
+        <button>{wild ? "Vadmágikus" : "Szabadmágikus"} hatás hozzáadása</button>
       </form>}
     </section>}
     {ownView ? <AlabastromCodex paths={paths} labels={forms} key={codex + form} character={character} form={form} setForm={setForm} testAccess={!creation}
@@ -412,9 +427,9 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
         return <li key={spell.id} className={expanded ? "mw-expanded" : undefined}>
           <button type="button" className="mw-row" aria-expanded={expanded} onClick={() => setSelected(expanded ? null : spell.id)}>
             <span className="mw-row-name"><img src={artwork(spell)} alt="" loading="lazy" width="42" height="42" />
-              <span><strong>{spell.name} {row.understood && form !== "free" && <span className="mw-star" aria-label="Ismert">★</span>}</strong>
-                <small>{spell.codex} · {row.access.temporary ? "Ismert (TESZT)" : form === "free" ? "Hatásminta" : row.access.fromScroll ? "Birtokolt pergamen" : row.understood ? "Ismert" : "Elsajátításra vár"}</small></span></span>
-            <span>{spell.difficulty ?? "—"}</span><span>{costLabel(spell.ep)}</span><span aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
+              <span><strong>{spell.name} {row.understood && !effectPath && <span className="mw-star" aria-label="Ismert">★</span>}</strong>
+                <small>{spell.codex} · {row.access.temporary ? "Ismert (TESZT)" : effectPath ? "Hatásminta" : row.access.fromScroll ? "Birtokolt pergamen" : row.understood ? "Ismert" : "Elsajátításra vár"}</small></span></span>
+            <span>{(wild ? spellCost(spell, form).difficulty : spell.difficulty) ?? "—"}</span><span>{costLabel(spell.ep)}</span><span aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
           </button>
 
         </li>;

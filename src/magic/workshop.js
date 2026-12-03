@@ -26,7 +26,7 @@ export function codexStatus(codex, entries = catalog) {
 const fold = (value) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("hu");
 
 export function workshopForms(character, magic) {
-  const paths = ["academic", "sacred", "free"].filter(form =>
+  const paths = ["academic", "sacred", "free", "wild"].filter(form =>
     formRequirements(character, magic, form).length === 0 &&
     (form !== "sacred" || catalog.some(spell => spellAccess(character, magic, spell, form).allowed)));
   return paths.length ? paths : ["practical"];
