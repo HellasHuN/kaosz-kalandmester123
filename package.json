@@ -9,7 +9,8 @@
     "test": "node --test",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:chromium": "node browser-tests/character-sheet.mjs"
+    "test:chromium": "node browser-tests/character-sheet.mjs",
+    "build:km-preview": "node scripts/build-km-preview.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

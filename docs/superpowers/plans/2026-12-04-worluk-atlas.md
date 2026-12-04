@@ -1,0 +1,7 @@
+# Worluk atlasz: nézetterv, nem beépítési állapot
+
+- A KM Világtérkép külön oldala, egy térképállapottal: nagyítás és középpont váltáskor megmarad. Az **Alap / Domborzat** alaptérkép-váltó mellett külön **Kereskedelem** kapcsoló. A KM saját jelölői önálló réteg.
+- Forrás az alaphoz: [Worluk javított világtérképe](https://www.fantasycentrum.hu/old/CHERUBION/worluk_vilagterkepe.pdf), közzététel: [Fantasycentrum](https://fantasycentrum.hu/node/43). A forrástérkép a pólusok felé torzul. A kép alkalmazáson belüli újraközlésének jogosultságát ellenőrizni kell; addig forráshivatkozás.
+- Domborzat: a gerondari Vas-hegység, valamint Gorendorf igazolt [Alapkönyv, PDF 263. oldal](https://www.fantasycentrum.hu/old/CHERUBION/kaosz_szerepjatek.pdf#page=263). Domborzati vonal vagy terület csak azonosítható térképi kiterjedésnél, különben felirat. Nem generálunk szintvonalat, magasságot vagy ismeretlen területet.
+- Kereskedelem: [Alapkönyv, PDF 284. oldal](https://www.fantasycentrum.hu/old/CHERUBION/kaosz_szerepjatek.pdf#page=284): Yegmor kikötőjéből a Lendori-szigetek és a Zitrán Királyság felé zajló szállítás. Igazolt célrégiók, nem igazolt nyomvonal: kikötői adatlap, vonal nélkül. Szárazföldi kapcsolatra a PDF 292. oldal, de a környező szöveg és térképi illesztés előtt nem rajzolunk útvonalat.
+- Minden hivatalos jelölőhöz: forrás, oldal, korszak, a térképi elhelyezés bizonyítéka. Források nélküli részek üresen maradnak; eltérő korszakú adatokat nem mosunk össze.

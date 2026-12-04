@@ -1685,12 +1685,13 @@ setAncestry((previous) => ({
     karakterlap: sheetPageOnOpen === 1 ? sheetTitles[0] : undefined, "test-settings": "Beállítások",
     "test-adventure": adventureTitles[adventureTabOnOpen] }[page];
   const playingCharacters = savedCharacters.filter((character) => character.playStatus === "playing");
+  const onKmDesk = page === "test-adventure" && testMode === "km";
   const onPlayingSheet = page === "karakterlap" && selectedCharacter?.playStatus === "playing";
 
   return (
     <div className="app test-app">
       <main className={page === "fomenu" ? "home-screen" : "workspace-screen"}>
-        {page !== "fomenu" && <GlobalNavigation title={pageTitle} onBack={navigation.back} onHome={returnHome}
+        {page !== "fomenu" && !onKmDesk && <GlobalNavigation title={pageTitle} onBack={navigation.back} onHome={returnHome}
           hideBack={onPlayingSheet} hideHome={onPlayingSheet || (page === "test-settings" && settingsFromPlayingSheet)} />}
         {saveBlocked && <p className="campaign-notice" role="alert">A helyi karaktermentés nem írható felül. A betölthető karaktereken végzett
           módosítások csak az aktuális munkamenetben érhetők el.</p>}
@@ -1701,7 +1702,7 @@ setAncestry((previous) => ({
             onSettings={() => navigate("test-settings", null)}
             onGM={() => selectTestMode("km")} />
         ) : null}
-        {(page === "alkotas" || page === "test-adventure" || selectingCharacter) &&
+        {(page === "alkotas" || (page === "test-adventure" && !onKmDesk) || selectingCharacter) &&
           <nav className="campaign-navigation context-navigation" aria-label="Kapcsolódó nézetek">
             <button type="button" onClick={() => navigate("test-settings", null)}>Beállítások</button>
             {page !== "karakterek" && <button type="button" onClick={() => navigate("karakterek", null)}>Mentett karakterek</button>}
@@ -1714,7 +1715,7 @@ setAncestry((previous) => ({
         </Suspense>}
         {page === "test-adventure" && <Suspense fallback={<p className="campaign-notice" role="status">Kaland betöltése…</p>}>
           {(adventure.blocked || adventureWriteFailed) && <p className="campaign-notice" role="alert">A kaland adatai csak az aktuális munkamenetben módosíthatók.</p>}
-          <TestMode viewMemory={navigation.viewMemory} key={`${navigation.viewId}-${testMode}`} mode={testMode} onTabChange={setAdventureTabOnOpen} onRecipientChange={setAdventureCharacterId} initialTab={adventureTabOnOpen} initialCharacterId={adventureCharacterId} characters={savedCharacters.some(({ id }) => String(id) === sampleCharacter.id)
+          <TestMode viewMemory={navigation.viewMemory} saveView={navigation.saveView} onReturnHome={returnHome} key={`${navigation.viewId}-${testMode}`} mode={testMode} onTabChange={setAdventureTabOnOpen} onRecipientChange={setAdventureCharacterId} initialTab={adventureTabOnOpen} initialCharacterId={adventureCharacterId} characters={savedCharacters.some(({ id }) => String(id) === sampleCharacter.id)
             ? playingCharacters : [...playingCharacters, sampleCharacter]}
             adventure={adventure} onChange={updateAdventure} onSelectMode={selectTestMode} onOpenCharacter={openTestCharacter} />
         </Suspense>}

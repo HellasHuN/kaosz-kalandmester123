@@ -37,7 +37,7 @@ const outcomeLabels = {
   narrator: "Azonos kimenetel. A KM dönt.", discovered: "Az álcázás lelepleződött.", hidden: "Az álcázás megmaradt.",
 };
 
-export function SecretTrials({ characters, history, overrides, onRecord }) {
+export function SecretTrials({ characters, history, overrides, onRecord, initialActorId }) {
   const [kind, setKind] = useState("skill");
   const [response, setResponse] = useState(null);
   return <section>
@@ -78,7 +78,7 @@ export function SecretTrials({ characters, history, overrides, onRecord }) {
       setResponse(record);
       if (!["invalid", "follow-up"].includes(outcome)) onRecord(record);
     }}>
-      <label>{kind === "contest" ? "Kereső karakter" : "Karakter"} <select name="character" required>
+      <label>{kind === "contest" ? "Kereső karakter" : "Karakter"} <select name="character" required defaultValue={String(initialActorId ?? characters[0]?.id ?? "")}>
         {characters.map(item => <option key={item.id} value={String(item.id)}>{item.name}</option>)}
       </select></label>
       {kind !== "contest" && <label>{kind === "attribute" ? "Főérték" : "Jártasság"} <select name="name">
