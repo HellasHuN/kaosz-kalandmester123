@@ -294,7 +294,7 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
   const [resourceError, setResourceError] = useState("");
   const all = getRows(character, magic, { form, codex, km, testAccess: !creation });
   const types = [...new Set(all.map(row => row.spell.type))].sort((a, b) => a.localeCompare(b, "hu"));
-  const rows = getRows(character, magic, { query, codex, type, known, form, km, testAccess: !creation })
+  const rows = getRows(character, magic, { query, codex, type, known: form !== "free" && known, form, km, testAccess: !creation })
     .filter(row => form !== "sacred" || !known || row.access.recorded)
     .sort((a, b) => Number(b.understood) - Number(a.understood));
   const missing = codexStatus(codex) === "missing";
@@ -360,32 +360,22 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
     requestAnimationFrame(() => document.getElementById("mw-selected-spell")?.scrollIntoView({ block: "start" }));
   }
 
-  return <section className="mw" data-path={form} data-codex-view={ownView ? codex : undefined}>
-    <header className="mw-title"><h1>Mágia</h1></header>
-    {!ownView && (customPath ? <PathWorkspace {...{ character, magic, limits, form, selector, resources, effects }}
-      onReservation={{ allowed: new Set(all.map(row => row.spell.id)), open: openReservation }} /> : <section className="mw-hero">
-      <img src={book} width="160" height="106" alt="" />
-      <div><h2>{forms[form]}</h2>{bookPath && <p>Választott kódex <strong>{codex}</strong></p>}<p>{character.name}</p></div>
-      {selector}
-    </section>)}
-    {bookPath && <CodexStrip codex={codex} onChange={changeCodex} />}
-    {!ownView && <>
-    {!customPath && resources}
+  const catalogFilters = <>
     {customPath && <h2 className="path-catalog-title">{form === "sacred" ? "A papság varázslatai" : "Hatásminták"}</h2>}
     <div className="mw-toolbar">
       <input type="search" aria-label="Varázslat keresése" placeholder="Varázslat keresése…" value={query}
         onChange={event => setQuery(event.target.value)} />
       <button type="button" aria-expanded={filters} onClick={() => setFilters(!filters)}>Szűrő{type && " •"}</button>
-      <div className="mw-toggle" role="group" aria-label="Ismertség">
+      {form !== "free" && <div className="mw-toggle" role="group" aria-label="Ismertség">
         <button type="button" aria-pressed={!known} onClick={() => setKnown(false)}>Mind</button>
         <button type="button" aria-pressed={known} onClick={() => setKnown(true)}>{form === "sacred" ? "Kikért" : "Ismert ★"}</button>
-      </div>
+      </div>}
     </div>
     {filters && <label className="mw-type">Varázslattípus<select value={type} onChange={event => setType(event.target.value)}>
       <option value="">Minden típus</option>{types.map(value => <option key={value}>{value}</option>)}
     </select></label>}
-    </>}
-    {(creation || editing) && onResources && <form className="mw-parameters" aria-label="Mágiaerőforrások szerkesztése"
+  </>;
+  const resourceEditor = (creation || editing) && onResources && <form className="mw-parameters" aria-label="Mágiaerőforrások szerkesztése"
       onSubmit={event => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
@@ -397,9 +387,24 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
       }}>
       <label>Aktuális aktív Ep<input name="activeEp" type="number" min="0" max={km ? undefined : limits.activeEp} step="any" defaultValue={magic.activeEp ?? ""} /></label>
       <label>Aktuális Esszenciapajzs<input name="shield" type="number" min="0" max={km ? undefined : limits.shield} step="any" defaultValue={magic.shield ?? ""} /></label>
-      <button type="submit">Mágiaerőforrások alkalmazása</button>
+      <button type="submit">{form === "free" ? "Alkalmazás" : "Mágiaerőforrások alkalmazása"}</button>
       {resourceError && <p role="alert">{resourceError}</p>}
-    </form>}
+    </form>;
+
+  return <section className="mw" data-path={form} data-codex-view={ownView ? codex : undefined}>
+    <header className="mw-title"><h1>Mágia</h1></header>
+    {!ownView && (customPath ? <PathWorkspace {...{ character, magic, limits, form, selector, resources, effects }}
+      onReservation={{ allowed: new Set(all.map(row => row.spell.id)), open: openReservation }} /> : <section className="mw-hero">
+      <img src={book} width="160" height="106" alt="" />
+      <div><h2>{forms[form]}</h2>{bookPath && <p>Választott kódex <strong>{codex}</strong></p>}<p>{character.name}</p></div>
+      {selector}
+    </section>)}
+    {bookPath && <CodexStrip codex={codex} onChange={changeCodex} />}
+    {!ownView && <>
+    {!customPath && resources}
+    {form !== "free" && catalogFilters}
+    </>}
+    {form !== "free" && resourceEditor}
     {km && editing && <details className="mw-settings"><summary>KM-beállítások</summary>
       {km && <label className="mw-type">Akadémikus szakosodás (TESZT)
         <select value={magic.academicSpecialization?.codex ?? ""} onChange={event => {
@@ -426,6 +431,7 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
       history.open = true;
       history.scrollIntoView();
     }}>Mágiaelőzmények</button>
+    {form === "free" && catalogFilters}
     {ownView ? <AlabastromCodex paths={paths} labels={forms} key={codex + form} character={character} form={form} setForm={setForm} testAccess={!creation}
       {...(!airView && {
         entries: catalog.filter(spell => spell.codex === codex)
@@ -463,6 +469,9 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
         {...{ character, magic, form }} gm={km} editing={false} /> : <SpellCard key={`${selectedRow.spell.id}:${form}`} row={selectedRow} {...{ character, magic, form, km, creation, update }} />}
     </div>}
     </div>}
+    {form === "free" && resourceEditor && <section className="mw-free-resources" aria-label="Mágiaerőforrások">
+      <h3>Mágiaerőforrások</h3>{resourceEditor}
+    </section>}
     <details className="mw-history" id="magiaelozmenyek">
       <summary>Mágiaelőzmények ({magic.castingLog.length})</summary>
       {[...magic.castingLog].reverse().map(record => <article key={record.id}>

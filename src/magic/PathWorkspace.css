@@ -88,3 +88,8 @@
     grid-column: 1/-1;
   }
 }
+.mw .mw-free-resources { display: grid; gap: .5rem; padding: .8rem; border: 1px solid var(--path-edge); border-radius: 6px; }
+.mw[data-path="free"] .mw-toolbar { grid-template-columns: minmax(0,1fr) auto; }
+.mw[data-path="free"] .mw-toolbar input { grid-column: auto; }
+.mw-free-resources label { flex: 1 1 9rem; }
+.mw-free-resources input { width: 100%; }
