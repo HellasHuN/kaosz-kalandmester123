@@ -1,4 +1,5 @@
-import { academicAccess, academicTheoryRank } from "./teszt/academic.js";
+import { basePatternDifficulty } from "./magic/patterns.js";
+import { academicAccess, academicKnowledgeLevel, academicTheoryRank } from "./teszt/academic.js";
 import { ownsScroll } from "./teszt/scrolls.js";
 import { effectiveAttribute } from "./karakterFoeertekek.js";
 import { spells } from "./varazslatAdatok.js";
@@ -65,6 +66,10 @@ const emeraldTargets = [
   [99, 99, 99, 97, 97, 97, 97, 96, 96, 95, 65, 25],
 ];
 
+export function wildControlTarget(character, difficulty) {
+  return emeraldTargets[(character.skills?.Esszenciakontroll ?? 0) - 1]?.[difficulty - 1] ?? null;
+}
+
 export function freeMagicTrial(character, difficulty) {
   const level = character.skills?.[magicUseSkills.free] ?? 0;
   return { level, target: emeraldTargets[level - 1]?.[difficulty - 1] ?? null };
@@ -92,6 +97,17 @@ export function hasCodexPermission(permissions, codex) {
   return permissions.some((name) => normalizeCodexName(name) === normalizeCodexName(codex));
 }
 
+// Alapkönyv 64–66., 155–156. o. A kódexfüggetlen formulák nem alkotnak papi kódexet.
+const sacredBooks = ["Skarlát", "Azúr", "Alabástrom", "Gránit", "Smaragd", "Fekete", "Ezüst", "Kígyókő", "Arany"];
+const clergyBooks = {
+  "mark’yhennon": sacredBooks.filter(name => !["Fekete", "Smaragd", "Arany"].includes(name)),
+  "zhénia": ["Smaragd", "Azúr", "Alabástrom"],
+  "yvorl": sacredBooks,
+};
+function patronName(value) {
+  return (value ?? "").normalize("NFC").trim().toLocaleLowerCase("hu").replace(/['’]/gu, "’");
+}
+
 export function formRequirements(character, magic, form) {
   const skills = character.skills ?? {};
   const wildGift = [character.advantages, character.disadvantages]
@@ -105,9 +121,8 @@ export function formRequirements(character, magic, form) {
       return [];
     case "sacred":
       return [
-        ...(magic.sacredRightsPatron && magic.sacredRightsPatron !== magic.patron ? ["A jogosultságok más papsághoz tartoznak."] : []),
         ...(!magic.patron.trim() ? ["A Mesélőnek rögzítenie kell az istenséget vagy papságot."] : []),
-        ...(!skills["Elhivatottság*"] ? ["Szükséges jártasság: Elhivatottság."] : []),
+        ...(!(skills["Elhivatottság*"] > 0) ? ["Szükséges jártasság: Elhivatottság."] : []),
       ];
     case "wild":
       return [
@@ -137,7 +152,7 @@ export function spellAccess(character, magic, spell, form, { testAccess = false 
   const skills = character.skills ?? {};
   const theory = academicTheoryRank(skills);
   const fromScroll = form === "practical" && spell.codex === "Praktikus mágia" && ownsScroll(character.equipment, spell);
-  const baseDifficulty = Number.isInteger(spell.difficulty) ? spell.difficulty : spell.ep?.self?.difficulty;
+  const baseDifficulty = basePatternDifficulty(spell) ?? spell.ep?.self?.difficulty;
   const recorded = magic.acquisitions.some((entry) => entry.spellId === spell.id && entry.form === form);
   const knownIndependent = recorded && form === "academic" && spell.codex === "Kódexfüggetlen";
   const spellLevel = form === "academic" && Number.isInteger(baseDifficulty) ? baseDifficulty : 0;
@@ -146,22 +161,34 @@ export function spellAccess(character, magic, spell, form, { testAccess = false 
   }
   if (form === "academic") {
     if (theory < Math.max(1, knownIndependent ? 0 : spellLevel)) reasons.push(`Mágiaelmélet: ${theory}. szint, szükséges: ${Math.max(1, knownIndependent ? 0 : spellLevel)}.`);
+    if (magic.academicDeniedCodices?.includes(spell.codex)) reasons.push("A Mesélő az egész kódexet kizárta az akadémikus mágiából.");
     if (!academicAccess(magic, spell).allowed) reasons.push("Ehhez a kódexen kívüli formulához külön KM-engedély szükséges.");
   }
-  if (form === "sacred" && !spell.evilPrayer && !hasCodexPermission(magic.sacredCodices, spell.codex)) {
-    reasons.push("A papság számára ez a kódex nincs engedélyezve.");
+  const patron = patronName(magic.patron);
+  const sameClergy = !magic.sacredRightsPatron || patronName(magic.sacredRightsPatron) === patron;
+  const druid = form === "sacred" ? patron === "zhénia" || (sameClergy && magic.druid) : magic.druid;
+  if (form === "sacred") {
+    const books = Object.hasOwn(clergyBooks, patron) ? clergyBooks[patron] : null;
+    const permittedBook = books ? books.includes(spell.codex)
+      : sameClergy && hasCodexPermission(magic.sacredCodices, spell.codex);
+    if (!spell.evilPrayer && !permittedBook) reasons.push("A papság számára ez a kódex nincs engedélyezve.");
+    const difficulty = basePatternDifficulty(spell) ?? spell.ep?.self?.difficulty;
+    if (!Number.isInteger(difficulty) || difficulty > skills["Elhivatottság*"]) {
+      reasons.push("A formula alapnehézsége nem fér bele az Elhivatottság szintjébe.");
+    }
   }
-  if (spell.druidOnly && (form !== "sacred" || !magic.druid)) reasons.push("Csak druida használhatja.");
-  if (spell.druidOrShaman && !magic.druid && !magic.shaman) reasons.push("Csak druida vagy sámán használhatja.");
+  if (spell.druidOnly && (form !== "sacred" || !druid)) reasons.push("Csak druida használhatja.");
+  if (spell.druidOrShaman && !druid && !(magic.shaman && (form !== "sacred" || sameClergy))) reasons.push("Csak druida vagy sámán használhatja.");
   if (spell.deityOnly) reasons.push("Ezt a varázslatot csak Zhénia hozhatja létre.");
   if (spell.requiredSkill && !character.skills?.[spell.requiredSkill]) reasons.push(`Szükséges jártasság: ${spell.requiredSkill}.`);
-  if (spell.evilPrayer && (form !== "sacred" || !magic.evilPriest)) reasons.push("A gonosz istenek papjainak imája.");
+  if (spell.evilPrayer && (form !== "sacred" || !(patron === "yvorl" || (sameClergy && magic.evilPriest)))) reasons.push("A gonosz istenek papjainak imája.");
   if (magic.restrictedSpells.some((entry) => entry.form === form && entry.spellId === spell.id)) {
     reasons.push("A Mesélő a karakter számára ennél a mágiaformánál kizárta a tételt.");
   }
-  const needsAcquisition = !fromScroll && !spell.evilPrayer && (form === "academic" || form === "practical" || form === "sacred");
+  const automatic = form === "academic" && reasons.length === 0 && spellLevel > 0 && spellLevel <= academicKnowledgeLevel(skills);
+  const needsAcquisition = !automatic && !fromScroll && !spell.evilPrayer && (form === "academic" || form === "practical" || form === "sacred");
   const temporary = testAccess && form === "academic" && !recorded && reasons.length === 0 && hasTestMagicAccess(character);
-  return { allowed: reasons.length === 0, reasons, recorded, needsAcquisition, fromScroll, temporary };
+  return { allowed: reasons.length === 0, reasons, recorded, automatic, needsAcquisition, fromScroll, temporary };
 }
 
 export function readDamageDice(input, expectedDice) {

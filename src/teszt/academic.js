@@ -58,3 +58,22 @@ export function setAcademicGrant(character, magic, spell, granted, source = "gm"
       : !granted && previous?.grantAddedAcquisition ? acquisitions.filter(entry => !isFormula(entry)) : acquisitions,
   };
 }
+
+export function academicKnowledgeLevel(skills = {}) {
+  return Math.min(academicTheoryRank(skills), skills[academicUse] ?? 0);
+}
+
+export function setAcademicRestriction(magic, kind, value, denied, gm) {
+  if (!gm || !value) return magic;
+  if (kind === "codex") {
+    if (!codices.includes(value) || value === "Praktikus mágia") return magic;
+    const list = magic.academicDeniedCodices ?? [];
+    if (list.includes(value) === denied) return magic;
+    return { ...magic, academicDeniedCodices: denied ? [...list, value] : list.filter(name => name !== value) };
+  }
+  if (kind !== "spell") return magic;
+  const list = magic.restrictedSpells ?? [];
+  const matches = entry => entry.form === "academic" && entry.spellId === value;
+  if (list.some(matches) === denied) return magic;
+  return { ...magic, restrictedSpells: denied ? [...list, { form: "academic", spellId: value }] : list.filter(entry => !matches(entry)) };
+}

@@ -1,3 +1,5 @@
+import { validFreeRequests } from "./magic/freeWorkshop.js";
+import { validWildEvents, validWildRequests } from "./magic/wildVortex.js";
 const storageKey = "kaosz-karakterek";
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isText = (value) => typeof value === "string";
@@ -41,7 +43,7 @@ function validMagic(magic) {
     })),
   }) &&
     Object.entries({
-      patron: isText, sacredRightsPatron: isText, academicCodices: stringList, sacredCodices: stringList,
+      patron: isText, sacredRightsPatron: isText, academicCodices: stringList, academicDeniedCodices: stringList, freeEffectRequests: validFreeRequests, sacredCodices: stringList,
       acquisitions: arrayOf((entry) => spellReference(entry) &&
         hasFields(entry, { ep: isNonnegative, units: isNonnegative, target: isRecord })),
       castingLog: arrayOf(entry => isRecord(entry) && isId(entry.id) && isText(entry.spellName) &&
@@ -51,6 +53,7 @@ function validMagic(magic) {
             isNumber(entry.target) && (entry.status === "pending" ||
               (isText(entry.adjudicatedAt) && isText(entry.consequence) && validEpAccounting(entry)))
           : validEpAccounting(entry))),
+      wildRequests: validWildRequests, wildEvents: validWildEvents,
       restrictedSpells: arrayOf(spellReference), wildEffects: arrayOf(effect), freeEffects: arrayOf(effect),
     }).every(([key, check]) => magic[key] === undefined || check(magic[key]));
 }

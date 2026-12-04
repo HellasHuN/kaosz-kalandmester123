@@ -75,6 +75,7 @@ test("dependent skills show a KM decision only when devotion contributes to thei
 test("sacred magic keeps its existing requirements after devotion changes", () => {
   const magic = readMagic({ magic: { patron: "Ordinis", sacredCodices: ["Smaragd"] } });
   const spell = { id: "test", codex: "Smaragd", difficulty: 2 };
-  assert.equal(spellAccess({ ...priest, skills: afterLowering }, magic, spell, "sacred").allowed, true);
+  assert.equal(spellAccess(priest, magic, spell, "sacred").allowed, true);
+  assert.equal(spellAccess({ ...priest, skills: afterLowering }, magic, spell, "sacred").allowed, false);
   assert.match(formRequirements({ ...priest, skills: { ...afterLowering, [devotion]: 0 } }, magic, "sacred").join(), /Elhivatottság/);
 });

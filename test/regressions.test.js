@@ -7,7 +7,7 @@ import { formRequirements, readMagic, recordAcquisition, spellReadiness } from "
 
 const priest = {
   race: "Ember", religion: "Ordinis", stats: [40, 50, 50, 80, 50],
-  skills: { "Elhivatottság*": 1, Esszenciafelszabadítás: 10, "Mágiahasználat (szabad)": 2 },
+  skills: { "Elhivatottság*": 2, Esszenciafelszabadítás: 10, "Mágiahasználat (szabad)": 2 },
 };
 const magic = readMagic({ magic: { activeEp: 20, patron: "Ordinis", sacredCodices: ["Smaragd"] } });
 const spell = (id, amount) => ({ id, codex: "Smaragd", difficulty: 2, ep: { kind: "fixed", amount } });

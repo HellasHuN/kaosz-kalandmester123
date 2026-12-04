@@ -1,0 +1,20 @@
+.mw .wild-sanctum { overflow: hidden; background: #191626; color: #f0eafd; border-color: #a994cc; }
+.mw .wild-sanctum .path-storm { background: linear-gradient(90deg,#161125eb 16%,#21133540 65%,#171323ce),url("./azure-assets/whirlpool-vault.webp") center 49% / cover; min-height: 9rem; }
+.wild-core { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.wild-sanctum :is(.wild-directed,.wild-trial,.wild-rite,.wild-gauges) { padding: clamp(.7rem,2vw,1.2rem); margin: 0; }
+.wild-sanctum .wild-trial { background: #272232; border-left: 1px solid #584968; }
+.wild-sanctum :is(h3,summary) { color: #ead3ff; }
+.wild-sanctum h3 { display: flex; align-items: center; gap: .45rem; }
+.wild-sanctum summary { cursor: pointer; padding: .35rem 0; }
+.wild-sanctum summary svg { width: 1.15rem; vertical-align: middle; margin-right: .5rem; }
+.wild-sanctum :is(form,label,article) { display: grid; align-content: start; gap: .45rem; min-width: 0; }
+.wild-sanctum :is(form,article) { margin-block: .6rem; }
+.wild-sanctum article { border-left: 2px solid #aa90bf; padding-left: .75rem; }
+.wild-sanctum :is(input:not([type="checkbox"]),select,textarea,button) { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.wild-sanctum textarea { resize: vertical; }
+.wild-gauges { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; background: #211c2e; border-block: 1px solid #705780; }
+.wild-gauges dd { margin: .12rem 0 0; color: #e5c6fb; font-size: 1.24rem; }
+.wild-dice { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .3rem; }
+.wild-sanctum .wild-rite { border-top: 1px solid #655078; }
+.wild-sanctum :is(p,strong,label) { overflow-wrap: anywhere; }
+@media(max-width:620px){ .wild-core { grid-template-columns: 1fr; } .wild-sanctum .wild-trial { border-left: 0; border-top: 1px solid #584968; } }

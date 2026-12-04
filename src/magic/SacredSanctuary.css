@@ -1,0 +1,29 @@
+.mw .sacred-sanctuary { --gilt:#c8a463; color:#f3e8ca; border:3px double var(--gilt); background:#201a15; }
+.sanctuary-title { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; padding:.7rem 1rem; border-bottom:1px solid var(--gilt); background:linear-gradient(95deg,#391b17,#1a1411 65%); }
+.mw .sanctuary-title h2 { color:#f8dda1; margin:0; font-size:clamp(1.45rem,3vw,2.1rem); }
+.sanctuary-title svg { color:var(--gilt); }
+.sanctuary-title label { margin-inline-start:auto; display:grid; min-width:0; }
+.sanctuary-chamber { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.7fr); }
+.sanctuary-shrine { display:flex; flex-direction:column; justify-content:flex-end; align-items:center; min-width:0; text-align:center; padding:clamp(1rem,3vw,2rem); border-inline-end:3px double var(--gilt); background:linear-gradient(to bottom,#150e0b12 10%,#1d120ce8 65%,#150d0a),url("../assets/theme/gate.webp") center top / cover; }
+.sanctuary-shrine > span { margin-top:8rem; font-size:.86rem; color:#eddfbc; }
+.mw .sanctuary-shrine > h3 { margin:.1rem 0; color:#ffe2a4; font-size:clamp(1.4rem,3vw,2.1rem); overflow-wrap:anywhere; }
+.sanctuary-essence { align-self:stretch; margin-top:1rem; border-top:1px solid var(--gilt); padding-top:.6rem; }
+.sanctuary-essence dl { display:flex; justify-content:space-evenly; flex-wrap:wrap; gap:.6rem; margin:.3rem 0 0; }
+.sanctuary-essence dd { color:#ffdb8b; font-size:1.45rem; margin:0; }
+.sanctuary-prayers { min-width:0; background:radial-gradient(ellipse at top,#453626,#1d1814 85%); }
+.sanctuary-offerings { padding:1rem; }
+.sanctuary-prayers h3,.sanctuary-essence h3 { color:#f6dca1; text-align:center; margin:0 0 .55rem; }
+.sanctuary-offerings ul { padding:0; margin:0; list-style:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.4rem; }
+.sanctuary-offerings li { min-width:0; }
+.mw .sanctuary-offerings li button { background:#20180f; border:1px solid #957640; border-radius:.2rem; color:#fcdfaa; width:100%; height:100%; padding:.3rem; display:grid; align-content:start; justify-items:stretch; overflow-wrap:anywhere; }
+.sanctuary-offerings li :is(img,svg) { width:100%; height:clamp(3rem,6vw,5.5rem); object-fit:cover; }
+.sanctuary-offerings li small { color:#d1bb96; }
+.sanctuary-offerings nav { display:flex; gap:.6rem; align-items:center; justify-content:center; margin-top:.6rem; }
+.mw .sacred-sanctuary .path-reservations { border-top:3px double #967b4d; background:#291f17; }
+@media(max-width:650px) {
+ .sanctuary-chamber { grid-template-columns:minmax(0,1fr); }
+ .sanctuary-shrine { border-inline-end:0; border-bottom:2px solid #987a49; }
+ .sanctuary-shrine > span { margin-top:4rem; }
+ .sanctuary-title label { margin:0; flex-basis:100%; }
+ .sanctuary-offerings ul { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

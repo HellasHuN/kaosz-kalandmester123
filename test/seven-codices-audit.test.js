@@ -101,7 +101,8 @@ test("Audit: deny unavailable formulas and preserve human-approved Fp costs", ()
     if (spell.ep.kind !== "fixed" || !Number.isInteger(spell.difficulty)) continue;
     const character = fixture(spell), magic = readMagic(character);
     if (spellReadiness(character, magic, spell, "academic", ctx).state !== "ready") continue;
-    const unknown = fixture(spell, false), unknownMagic = readMagic(unknown);
+    const unknown = fixture(spell, false);
+    const unknownMagic = { ...readMagic(unknown), restrictedSpells: [{ form: "academic", spellId: spell.id }] };
     assert.notEqual(spellReadiness(unknown, unknownMagic, spell, "academic", ctx).state, "ready", spell.id);
     assert.equal(logAcademicCasting(unknown, unknownMagic, spell, ctx,
       { id: "unknown", roll: 1, recordedAt: date, fpConfirmed: true }), unknownMagic);
@@ -119,7 +120,7 @@ test("Audit: deny unavailable formulas and preserve human-approved Fp costs", ()
   }
   assert.ok(denied >= 70);
   assert.ok(fpChecks >= 30);
-  console.log("AUDIT: acquisition checks", denied, "and KM-controlled Fp-cost checks", fpChecks);
+  console.log("AUDIT: explicit exclusion checks", denied, "and KM-controlled Fp-cost checks", fpChecks);
 });
 
 test("Audit: a specialization must not lock out already known Kódexfüggetlen formulas", () => {

@@ -1,3 +1,5 @@
+import { resolveSpellEffect } from "./resolvedEffects.js";
+import { theoryAllowsPattern } from "./patterns.js";
 import { maxHealth } from "../eletero.js";
 import { editionQuote } from "./editionParameters.js";
 import { airCost, airSpellsById } from "../alabastrom/rules.js";
@@ -27,21 +29,22 @@ const fold = (value) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLo
 
 export function workshopForms(character, magic) {
   const paths = ["academic", "sacred", "free", "wild"].filter(form =>
-    formRequirements(character, magic, form).length === 0 &&
-    (form !== "sacred" || catalog.some(spell => spellAccess(character, magic, spell, form).allowed)));
+    formRequirements(character, magic, form).length === 0);
   return paths.length ? paths : ["practical"];
 }
 
 export function getRows(character, magic, { query = "", codex = codexOrder[0], type = "", known = false, form = "academic", km = false, testAccess = false } = {}) {
   const needle = fold(query.trim());
   const source = form === "practical" ? spells.filter(spell => spell.codex === "Praktikus mágia") : catalog;
-  return source.filter(spell => (codex === codexOrder[0] || spell.codex === codex) &&
+  const needsTheory = form === "free" || form === "wild";
+  return source.filter(spell => (!needsTheory || theoryAllowsPattern(character, spell)) && (codex === codexOrder[0] || spell.codex === codex) &&
       (!type || spell.type === type) && fold(`${spell.name} ${spell.codex} ${spell.type}`).includes(needle))
     .flatMap(spell => {
       const access = spellAccess(character, magic, spell, form, { testAccess });
       if (form === "practical" && !(access.allowed && (access.recorded || access.fromScroll))) return [];
       if (form === "sacred" && !access.allowed) return [];
-      const understood = access.recorded || access.temporary || !access.needsAcquisition || form === "sacred";
+      const understood = form === "academic" ? access.allowed && (access.automatic || access.recorded || access.temporary)
+        : access.recorded || access.temporary || !access.needsAcquisition || form === "sacred";
       return (access.allowed || access.recorded || km) && (!known || understood) ? [{ spell, access, understood }] : [];
     });
 }
@@ -77,7 +80,7 @@ function chainIssue(character, magic, spell, form, context) {
   if (!linkedId) return "";
   const linked = catalog.find(item => item.id === linkedId && item.codex === "Ezüst" && item.id !== spell.id);
   const access = linked && spellAccess(character, magic, linked, form, context);
-  return access?.allowed && (access.recorded || access.temporary) ? "" : "A láncolt formulához használati jogosultság szükséges.";
+  return access?.allowed && (access.automatic || access.recorded || access.temporary) ? "" : "A láncolt formulához használati jogosultság szükséges.";
 }
 
 function blackFp(spell, edition) {
@@ -129,7 +132,13 @@ export function requestFormula(character, magic, spell, context) {
 }
 
 export function resolveCast(character, magic, spell, form, context, attempt) {
-  const next = settleCast(character, magic, spell, form, context, attempt);
+  if (context.interrupted) return magic;
+  const cost = castPreview(character, magic, spell, form, context).ep;
+  const effect = resolveSpellEffect(spell, context, cost, attempt);
+  if (!effect && (context.effect || ["official:gyorsitas", "official:sebgyogyitas"].includes(spell.id))) return magic;
+  let next = settleCast(character, magic, spell, form, context, attempt);
+  if (effect && next !== magic) next = { ...next, castingLog: next.castingLog.map(record =>
+    record.id === attempt.id && !record.status ? { ...record, effect } : record) };
   if (next === magic || (!context.editionRules && !magic.silverChain)) return next;
   const edition = editionQuote(character, spell, form, context);
   const { overflowFp, embeddedTarget, blackFp: fp, target } = castPreview(character, magic, spell, form, context);

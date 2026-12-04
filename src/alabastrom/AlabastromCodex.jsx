@@ -46,7 +46,7 @@ export default function AlabastromCodex({ character, form, paths, labels, setFor
   if (form === "sacred") entries = entries.filter(spell => access(spell).allowed);
   const knows = spell => {
     const permission = access(spell);
-    return permission.recorded || permission.temporary;
+    return permission.allowed && (permission.automatic || permission.recorded || permission.temporary);
   };
   const types = [...new Set(entries.map(spell => spell.type))].sort((a, b) => a.localeCompare(b, "hu"));
   const visible = entries.filter(spell => fold(spell.name).includes(fold(query.trim())) &&

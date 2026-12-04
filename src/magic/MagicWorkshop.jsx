@@ -11,9 +11,12 @@ import { readPercentileRoll } from "../teszt/dice.js";
 import { codexEdition, editionArtwork } from "./codexEditions.js";
 import { adjudicateCast, canGrantFormula, catalog, castPreview, codexOrder, codexStatus, getRows, grantFormula,
   workshopForms, requestFormula, resolveCast } from "./workshop.js";
-import PathWorkspace from "./PathWorkspace.jsx";
+import AcademicRestrictions from "./AcademicRestrictions.jsx";
+import FreeWorkshop from "./FreeWorkshop.jsx";
+import WildVortex from "./WildVortex.jsx";
+import SacredSanctuary from "./SacredSanctuary.jsx";
 import { SpellDetails } from "../Magia.jsx";
-import { freeEnergyStatus, freeMagicTrial, wildEnergyStatus, spellCost } from "../magiaSzabalyok.js";
+import { spellCost } from "../magiaSzabalyok.js";
 import book from "./independent-assets/open-grimoire.webp";
 import { spellArt, codexArt, spellText } from "./standaloneArtwork.js";
 import "./MagicWorkshop.css";
@@ -93,6 +96,8 @@ function Outcome({ record }) {
 function Casting({ character, magic, spell, form, km, update, editionRules }) {
   const reservation = magic.acquisitions.find(entry => entry.form === "sacred" && entry.spellId === spell.id);
   const [values, setValues] = useState({ units: reservation?.units ?? "",
+    segment: "", recipient: "Önmaga", duration: spell.duration === "azonnali" ? "0" : spell.duration === "maradandó" ? "maradandó" :
+      /^(\d+) szegmens$/.exec(spell.duration)?.[1] ?? "", rate: "10", healingDice: "",
     target: reservation?.target ? (reservation.target.self ? "self" : "other") : "",
     kg: reservation?.target?.kg ?? "", approvedEp: reservation?.parameters?.approvedEp ?? "",
     approvedDifficulty: reservation?.parameters?.approvedDifficulty ?? "", reference: reservation?.parameters?.referenceSpellId ?? "",
@@ -104,7 +109,10 @@ function Casting({ character, magic, spell, form, km, update, editionRules }) {
   const [error, setError] = useState("");
   const lock = useRef(false);
   const damageDice = readDamageDice(values.damage, Number(values.units));
-  const context = { testAccess: true, editionRules, damageDice, ...(editionRules && { editionValues }),
+  const healing = spell.id === "official:sebgyogyitas";
+  const haste = spell.id === "official:gyorsitas";
+  const context = { ...(values.segment !== "" && { effect: { start: Number(values.segment), target: healing || values.recipient.trim() === "Önmaga" ? "self" : values.recipient,
+    rate: Number(values.rate), duration: values.duration } }), testAccess: true, editionRules, damageDice, ...(editionRules && { editionValues }),
     units: Number(values.units), approvedEp: values.approvedEp === "" ? undefined : Number(values.approvedEp),
     approvedDifficulty: Number(values.approvedDifficulty), referenceSpellId: values.reference,
     target: values.target ? { self: values.target === "self", kg: Number(values.kg) } : undefined,
@@ -122,6 +130,18 @@ function Casting({ character, magic, spell, form, km, update, editionRules }) {
 
   function submit(roll, manual = false, auto = false) {
     if (lock.current || pending || requesting || (editionRules && values.damage.trim() && !damageDice)) return;
+    if (!context.effect || !context.effect.target.trim()) {
+      setError("Add meg a szegmenst és a célpontot a hatás rögzítéséhez.");
+      return;
+    }
+    if (!healing && !haste && !values.duration.trim()) {
+      setError("Add meg a tényleges hatóidőt szegmensben, vagy a hatás megszűnésének feltételét.");
+      return;
+    }
+    if (healing && !readDamageDice(values.healingDice, preview.ep / Number(values.rate))) {
+      setError("A jóváhagyott Ep-költséghez tartozó k6-ok tényleges eredménye szükséges.");
+      return;
+    }
     lock.current = true;
     const id = crypto.randomUUID();
     const embeddedRoll = preview.embeddedTarget == null || manual ? undefined
@@ -129,7 +149,8 @@ function Casting({ character, magic, spell, form, km, update, editionRules }) {
     const fpd = preview.blackFp?.fp;
     const fpDice = !manual && typeof fpd === "object"
       ? Array.from({ length: fpd.count }, () => Math.floor(Math.random() * fpd.sides) + 1) : undefined;
-    const attempt = { id, roll, manual, embeddedRoll, fpDice, recordedAt: new Date().toISOString() };
+    const healingDice = healing ? readDamageDice(values.healingDice, preview.ep / Number(values.rate)) : undefined;
+    const attempt = { id, healingDice, roll, manual, embeddedRoll, fpDice, recordedAt: new Date().toISOString() };
     const next = update((previous, current) => resolveCast(current, previous, spell, form, context, attempt));
     if (next) {
       setAttempt(id);
@@ -143,6 +164,11 @@ function Casting({ character, magic, spell, form, km, update, editionRules }) {
   return <section className="mw-casting" aria-label="Varázslási panel">
     <h3>{requesting ? "Szakrális kikérés" : "Létrehozási próba"}</h3>
     <div className="mw-parameters">
+      {!requesting && <><label>{haste ? "Elmondás kezdőszegmense (2 szegmens)" : "Létrejött szegmense"}<input type="number" min="0" {...field("segment")} /></label>
+        {healing ? <><label>Öngyógyítás · KM-költség<select {...field("rate")}><option value="10">10 Ep/k6 (adattábla)</option><option value="6">6 Ep/k6 (leírás)</option></select></label>
+          <label>Gyógyítás tényleges k6 dobásai<input {...field("healingDice")} /></label></> :
+          <><label>Célpont<input {...field("recipient")} /></label>{!haste && <label>Tényleges hatóidő (szegmens vagy megszűnési feltétel)<input {...field("duration")} /></label>}</>}
+      </>}
       {rulesFields.filter(field => km || field.key !== "disruption").map(field => {
         const current = editionValues[field.key] ?? field.initial;
         const change = value => setEditionValues(previous => ({ ...previous, [field.key]: value }));
@@ -246,12 +272,9 @@ function SpellCard({ row, character, magic, form, km, creation, update, editionR
       </div>
     </div>
     <div className="mw-actions"><span>Ep-igény<br /><strong>{costLabel(spell.ep)}</strong></span>
-      {(!creation && (form === "sacred" || access.recorded || access.temporary)) ? <button type="button" className="mw-cast-button" aria-expanded={casting}
+      {(!creation && (access.allowed && (form === "sacred" || access.automatic || access.recorded || access.temporary))) ? <button type="button" className="mw-cast-button" aria-expanded={casting}
         onClick={() => setCasting(!casting)}>{casting ? "Panel bezárása" : "✧ Varázslás"}</button>
-        : (km || (creation && form === "academic" && access.allowed)) && !access.recorded ? <button type="button"
-          onClick={() => update((previous, current) => grantFormula(current, previous, spell, km || creation))}>
-          {creation ? "KM jóváhagyása (TESZT)" : "Elsajátítás rögzítése (KM)"}</button>
-          : <span>Elsajátítás szükséges</span>}
+        : <span>{row.understood ? "Ismert formula" : "Elsajátítás szükséges"}</span>}
       <span>Smaragd Tábla<br /><strong>{preview.target == null ? "Paraméterfüggő" : `${preview.target}% sikeresély`}</strong></span>
     </div>
     {casting && <Casting {...{ character, magic, spell, form, km, update, editionRules }} />}
@@ -273,7 +296,6 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
   const form = paths.includes(choice) ? choice : paths[0];
   const wild = form === "wild";
   const effectPath = wild || form === "free";
-  const effectsField = wild ? "wildEffects" : "freeEffects";
   const bookPath = form === "academic" || form === "sacred";
   const codex = bookPath ? selectedCodex : codexOrder[0];
   const ownView = codex !== codexOrder[0];
@@ -322,36 +344,6 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
         ["Szabad Ep", availableMagicEp(character, magic)]].map(([label, value]) =>
         <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>)}
     </dl>;
-  const effects = effectPath && <section className="mw-settings mw-effects">
-      {wild && <>
-        <p>Az Esszenciakontroll szintjét a Smaragd Táblán kell a hatás nehézségével összevetni.</p>
-        <details><summary>Visszahatás és túlcsordulás</summary>
-          <p>Sikertelen varázsláskor a tervezett hatás Ep-je elvész. A visszahatást a Mesélő a Spontán Mágia Táblázat alapján állapítja meg. A spontán kitöréshez külön sorspróba tartozik.</p>
-          <p>A Varázserő maximuma feletti hatás túlcsordulást igényel. Az esszenciaszörnyek a próba eredményétől függetlenül támadnak. Az esszenciaörvény érzékeléséhez 7. szintű Zónaérzékelés szükséges.</p>
-        </details>
-      </>}
-      <h3>KM által elbírált hatások</h3>
-      {!magic[effectsField]?.length && <p>Még nincs jóváhagyott saját hatás.</p>}
-      {(magic[effectsField] ?? []).map(effect => <p key={effect.id}><strong>{effect.name}</strong> · {effect.description}
-        {" · "}{effect.ep} Ep · Nehézség: {effect.difficulty}
-        {!wild && <> · Célszám: {freeMagicTrial(character, effect.difficulty).target ?? "KM"}</>}
-        {" "}{(wild ? wildEnergyStatus : freeEnergyStatus)(character, magic, effect.ep)?.reasons.join(" ")}
-        {wild && km && editing && <button type="button" onClick={() => update(previous => ({
-          ...previous, wildEffects: previous.wildEffects.filter(item => item.id !== effect.id),
-        }))}>Hatás törlése</button>}</p>)}
-      {km && editing && <form className="mw-parameters" onSubmit={event => {
-        event.preventDefault();
-        const fields = new FormData(event.currentTarget);
-        const effect = { id: crypto.randomUUID(), name: fields.get("name").trim(), description: fields.get("description").trim(),
-          difficulty: Number(fields.get("difficulty")), ep: Number(fields.get("ep")) };
-        if (effect.name && effect.description && update(previous => ({ ...previous, [effectsField]: [...(previous[effectsField] ?? []), effect] }))) event.currentTarget.reset();
-      }}>
-        <label>Hatás neve<input name="name" required /></label><label>Hatás leírása<textarea name="description" required /></label>
-        <label>Végleges nehézség<input name="difficulty" type="number" min="1" required /></label>
-        <label>Végleges Ep-igény<input name="ep" type="number" min="0" step="any" required /></label>
-        <button>{wild ? "Vadmágikus" : "Szabadmágikus"} hatás hozzáadása</button>
-      </form>}
-    </section>;
   function openReservation(id) {
     setQuery("");
     setType("");
@@ -391,10 +383,21 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
       {resourceError && <p role="alert">{resourceError}</p>}
     </form>;
 
+  const workspaceProps = { character, magic, form, limits, selector, resources, update, km, editing, creation };
+  const patterns = effectPath ? all.filter(row => row.access.allowed).map(row => row.spell) : [];
+  let workspace;
+  if (form === "sacred") {
+    workspace = <SacredSanctuary {...workspaceProps}
+      onReservation={{ allowed: new Set(all.map(row => row.spell.id)), open: openReservation }} />;
+  } else if (form === "free") {
+    workspace = <FreeWorkshop {...workspaceProps} patterns={patterns} />;
+  } else if (wild) {
+    workspace = <WildVortex {...workspaceProps} patterns={patterns} />;
+  }
+
   return <section className="mw" data-path={form} data-codex-view={ownView ? codex : undefined}>
     <header className="mw-title"><h1>Mágia</h1></header>
-    {!ownView && (customPath ? <PathWorkspace {...{ character, magic, limits, form, selector, resources, effects }}
-      onReservation={{ allowed: new Set(all.map(row => row.spell.id)), open: openReservation }} /> : <section className="mw-hero">
+    {!ownView && (customPath ? workspace : <section className="mw-hero">
       <img src={book} width="160" height="106" alt="" />
       <div><h2>{forms[form]}</h2>{bookPath && <p>Választott kódex <strong>{codex}</strong></p>}<p>{character.name}</p></div>
       {selector}
@@ -406,6 +409,7 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
     </>}
     {form !== "free" && resourceEditor}
     {km && editing && <details className="mw-settings"><summary>KM-beállítások</summary>
+      {form === "academic" && <AcademicRestrictions {...{ magic, update, km, editing }} />}
       {km && <label className="mw-type">Akadémikus szakosodás (TESZT)
         <select value={magic.academicSpecialization?.codex ?? ""} onChange={event => {
           const value = event.target.value;
@@ -442,12 +446,12 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
       preview={spell => castPreview(character, magic, catalog.find(item => item.id === spell.id) ?? spell, form, { testAccess: !creation })}
       renderCasting={(formula, access) => {
         const spell = catalog.find(item => item.id === formula.id) ?? formula;
-        return <SpellCard editionRules={!airView} key={spell.id + form} row={{ spell, access, understood: access.recorded || access.temporary }}
+        return <SpellCard editionRules={!airView} key={spell.id + form} row={{ spell, access, understood: access.allowed && (access.automatic || access.recorded || access.temporary) }}
           {...{ character, magic, form, km, creation, update }} />;
       }} /> : <div className="mw-catalog-layout">
     <div className="mw-catalog-index" data-scroll-catalog={!ownView}>
     <div className="mw-columns" aria-hidden="true"><span>Varázslat</span><span>Nehézség</span><span>Ep-igény</span><span /></div>
-    {missing ? <p>A kódexhez még nincs ellenőrzött adatmodul.</p> : rows.length === 0 && <p>{form === "practical" ? "Nincs megtanult rigmus vagy használható mondóka-pergamen." : "Nincs megjeleníthető varázslat."}</p>}
+    {missing ? <p>A kódexhez még nincs ellenőrzött adatmodul.</p> : rows.length === 0 && <p>{effectPath && !all.length ? "A karakter Mágiaelmélet-szintjén nincs elérhető kész minta." : form === "practical" ? "Nincs megtanult rigmus vagy használható mondóka-pergamen." : "Nincs megjeleníthető varázslat."}</p>}
     <ul className="mw-spells" aria-label="Varázslatok" tabIndex={ownView ? undefined : 0}>
       {rows.map(row => {
         const { spell } = row;
@@ -456,7 +460,7 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
           <button type="button" className="mw-row" aria-expanded={expanded} onClick={() => setSelected(expanded ? null : spell.id)}>
             <span className="mw-row-name"><img src={artwork(spell)} alt="" loading="lazy" width="42" height="42" />
               <span><strong>{spell.name} {row.understood && !effectPath && (form !== "sacred" || row.access.recorded) && <span className="mw-star" aria-label="Ismert">★</span>}</strong>
-                <small>{spell.codex} · {form === "sacred" ? sacredStatus(row.access) : row.access.temporary ? "Ismert (TESZT)" : effectPath ? "Hatásminta" : row.access.fromScroll ? "Birtokolt pergamen" : row.understood ? "Ismert" : "Elsajátításra vár"}</small></span></span>
+                <small>{spell.codex} · {form === "sacred" ? sacredStatus(row.access) : row.access.automatic ? "Ismert" : row.access.temporary ? "Ismert (TESZT)" : effectPath ? "Hatásminta" : row.access.fromScroll ? "Birtokolt pergamen" : row.understood ? "Ismert" : "Elsajátításra vár"}</small></span></span>
             <span>{(effectPath ? spellCost(spell, form).difficulty : spell.difficulty) ?? "—"}</span><span>{form === "free" && spell.ep?.kind === "fixed" ? `${spellCost(spell, form).ep} Ep` : costLabel(spell.ep)}</span><span aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
           </button>
 
@@ -469,13 +473,14 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
         {...{ character, magic, form }} gm={km} editing={false} /> : <SpellCard key={`${selectedRow.spell.id}:${form}`} row={selectedRow} {...{ character, magic, form, km, creation, update }} />}
     </div>}
     </div>}
-    {form === "free" && resourceEditor && <section className="mw-free-resources" aria-label="Mágiaerőforrások">
-      <h3>Mágiaerőforrások</h3>{resourceEditor}
+    {form === "free" && <section className="mw-free-resources" aria-label="Mágiaerőforrások">
+      <h3>Mágiaerőforrások</h3>{resources}{resourceEditor}
     </section>}
     <details className="mw-history" id="magiaelozmenyek">
       <summary>Mágiaelőzmények ({magic.castingLog.length})</summary>
       {[...magic.castingLog].reverse().map(record => <article key={record.id}>
         <h3>{record.spellName}</h3><Outcome record={record} />
+        {record.effect && <p>{record.effect.target === "self" ? "Önmaga" : record.effect.target} · Kezdet {record.effect.start} · Vég {record.effect.end ?? "hatásfüggő"} · Hatóidő {record.effect.duration} · {record.effect.approvedEp} Ep{record.effect.healing && ` · Gyógyulás: ${record.remainingFp - record.previousFp} Fp`}</p>}
         {record.status === "pending" && km && <form className="mw-parameters" onSubmit={event => {
           event.preventDefault();
           const fields = new FormData(event.currentTarget);

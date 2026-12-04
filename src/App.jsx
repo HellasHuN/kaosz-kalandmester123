@@ -1752,7 +1752,7 @@ setAncestry((previous) => ({
                 : <MagicWorkshop character={creationCharacter} creation onResources={resources => saveMagicResources(creationCharacter, resources)} codex={selectedCodex} onCodex={setSelectedCodex}
                     onUpdate={operation => {
                       setCreationExtras(previous => ({ ...previous,
-                        magic: operation(creationCharacter, readMagic({ magic: previous.magic ?? creationCharacter.magic })) }));
+                        magic: operation(creationCharacter, readMagic({ ...creationCharacter, magic: previous.magic ?? creationCharacter.magic })) }));
                     }} />}
               {creationActions}
             </CharacterWorkspace>

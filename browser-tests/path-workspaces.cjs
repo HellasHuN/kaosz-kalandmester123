@@ -6,7 +6,7 @@ const layouts = {
   free: [".path-workbench", "Szabadmágikus műhely"],
   wild: [".path-vortex", "Vadmágikus örvény"],
 };
-const skills = { "Elhivatottság*": 3, "Mágiahasználat (szabad)": 4, Esszenciakontroll: 2 };
+const skills = { "Elhivatottság*": 3, "Mágiahasználat (szabad)": 4, Esszenciakontroll: 2, Mágiaelmélet: 3 };
 const magic = {
   patron: "Yvorl", activeEp: 20, sacredCodices: ["Skarlát"],
   acquisitions: [{ form: "sacred", spellId: "official:langhivas", ep: 1 }],
@@ -51,6 +51,14 @@ async function verify(browser, width, creation, wild) {
         return el.clientWidth > ctx.measureText(el.selectedOptions[0].text).width + 20;
       }), path + " mágiaútnév");
       if (path === "sacred") {
+        await layout.getByRole("heading", { name: "Yvorl" }).waitFor();
+        const offerings = layout.locator(".sanctuary-offerings");
+        const first = await offerings.locator("li strong").first().innerText();
+        await offerings.getByRole("button", { name: "Következő" }).click();
+        assert.notEqual(await offerings.locator("li strong").first().innerText(), first);
+        await offerings.getByRole("button", { name: "Előző" }).click();
+        await offerings.locator("li button").first().click();
+        await workshop.locator(".mw-selected-detail").getByText(first, { exact: true }).first().waitFor();
         const reservations = layout.locator(".path-reservations");
         await reservations.getByText("1 Ep foglalás", { exact: true }).waitFor();
         await reservations.getByRole("button", { name: "Lánghívás" }).click();
@@ -59,7 +67,13 @@ async function verify(browser, width, creation, wild) {
         const effects = layout.locator(".mw-effects");
         await effects.getByText(path === "free" ? "Műhelypróba" : "Örvénypróba", { exact: true }).waitFor();
         assert.equal(await effects.getByText(path === "wild" ? "Műhelypróba" : "Örvénypróba", { exact: true }).count(), 0);
-        if (path === "wild") await effects.getByText(/A hatás meghaladja a Varázserő maximumát/).waitFor();
+        if (path === "wild") {
+          await layout.getByRole("heading", { name: "Esszenciakontroll-próba" }).waitFor();
+          await effects.getByText(/túlcsordul/i).waitFor();
+        } else {
+          await layout.getByRole("heading", { name: "Saját hatás tervezése" }).waitFor();
+          await layout.getByRole("heading", { name: "KM által elbírált hatások" }).waitFor();
+        }
       }
       const list = workshop.locator(".mw-spells");
       await list.scrollIntoViewIfNeeded();
