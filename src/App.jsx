@@ -35,6 +35,9 @@ import OroklesPanel from "./OroklesPanel.jsx";
 import { firstInvalidSkillChange } from "./jartassagElofeltetelek.js";
 import { calculateTraitJp, fingerPrices, narratorTraitPrices, traitConflict, traitValueError } from "./karakterTulajdonsagok.js";
 import { changeCurrentHealth, maxHealth } from "./eletero.js";
+import { emptyClock, newClock } from "./harc/fight.js";
+import { advanceCharacter, updateFight, refreshForecast } from "./harc/operations.js";
+import { effectFromCast, registerEffect, settleEffects } from "./harc/effects.js";
 import { roundPercentageResult } from "./kerekites.js";
 import { TEHETSEG, preserveUnchangedSkillCosts, talentCost, talentEligibleSkills } from "./jpSzamitas.js";
 import { lazy, Suspense, useState, useEffect, useRef } from "react";
@@ -984,8 +987,30 @@ ancestry: JSON.parse(JSON.stringify(ancestry)),
       if (character.id !== characterId || character.playStatus !== "playing") return character;
       const magic = readMagic(character);
       const next = calculate(character, magic);
-      return withCastSettlement(character, magic, next);
+      const updated = withCastSettlement(character, magic, next);
+      const entry = next.castingLog?.at(-1);
+      const capture = entry?.combatEffect;
+      if (next === magic || !capture || magic.castingLog?.some(item => item.id === entry.id)) return updated;
+      const clock = capture.clock ?? emptyClock;
+      const effect = effectFromCast(entry, capture.spell, capture);
+      return refreshForecast(settleEffects(registerEffect(updated, effect), clock),clock);
     }));
+  }
+
+  const combatClock = adventure.combatClock ?? emptyClock;
+  function changeCombatScene(operation, at) {
+    if (saveBlocked || adventure.blocked) return;
+    if (operation === "advance" && (!combatClock.id || !Number.isSafeInteger(at) || at < combatClock.at)) return;
+    const clock = operation === "new" ? newClock(crypto.randomUUID()) : operation === "end" ? emptyClock : {...combatClock,at};
+    updateAdventure({...adventure,combatClock:clock});
+    if (operation === "advance") setSavedCharacters(previous => previous.map(character => advanceCharacter(character, clock,combatClock.at)));
+  }
+
+  function changeFight(character, command) {
+    if (saveBlocked || adventure.blocked) return "A helyi mentés most nem írható.";
+    if (updateFight(character,combatClock,command) === character) return "Ez a művelet most nem alkalmazható.";
+    setSavedCharacters(previous=>previous.map(saved=>saved.id===character.id?updateFight(saved,combatClock,command):saved));
+    return "";
   }
 
   function updateHealth(id, amount) {
@@ -1765,6 +1790,9 @@ setAncestry((previous) => ({
             character={selectedCharacter}
             stage={ageStage(selectedCharacter?.age, selectedCharacter?.ancestry?.parents?.length === 2
               ? getAncestryAgeLimits(selectedCharacter.ancestry) : ageLimits[selectedCharacter?.race])}
+            combatClock={combatClock} onCombatScene={saveBlocked||adventure.blocked?undefined:changeCombatScene}
+            onFightChange={saveBlocked||adventure.blocked?undefined:changeFight}
+            combatParty={savedCharacters.filter(other=>other.id!==selectedCharacterId&&other.playStatus==="playing")}
             onSaveSkills={saveSkills}
             onSaveEquipment={saveEquipment} onMagicResources={saveMagicResources} onMagicCast={saveBlocked ? undefined : commitMagicCast}
             onStartCharacterEdit={() => loadCharacter(selectedCharacter)}

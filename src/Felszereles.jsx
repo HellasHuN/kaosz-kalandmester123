@@ -316,7 +316,8 @@ export default function Felszereles({ character, onSave, ref, onNavigate, manage
             : "Új felszerelés felvételéhez kapcsold be a Szerkesztést."}</p>)}
         {editing && selected && <div className="eq-actions">
           <button type="button" className="eq-red" onClick={() => editRow(selected)}>Szerkesztés</button>
-          {["weapon", "armor", "shield"].includes(selectedItem?.kind) && <button type="button" onClick={() => {
+          {!creation && selectedItem?.kind === "armor" && <button type="button" onClick={() => onNavigate?.(5)}>Viselt páncélzat a Harc fülön</button>}
+          {(["weapon", "shield"].includes(selectedItem?.kind) || (creation && selectedItem?.kind === "armor")) && <button type="button" onClick={() => {
             replaceItems(rows.map(row => row.id === selected.id ? { ...row, equipped: row.equipped !== true } : row));
           }}>{selected.equipped === true ? "Levétel" : "Használatba vétel"}</button>}
         </div>}

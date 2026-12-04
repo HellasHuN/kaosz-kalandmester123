@@ -1,7 +1,7 @@
 // Káosz alapkönyv, 180–238. oldal. A mezők a nyomtatott varázslatblokkokból származnak.
 const records = [
   ["emlekezeterosites","Emlékezeterősítés","Kódexfüggetlen",180,"személyre ható",5,{"kind":"approvedEp","min":10,"max":50,"label":"10–50 Ep"},40,"érintés","szó, mozdulat","20 szegmens","azonnali",null,null,{"note":"A pontos emlékezési esélyt a KM ellenőrzi a befektetett Ep alapján."}],
-  ["sebgyogyitas","Sebgyógyítás","Kódexfüggetlen",180,"személyre ható",6,{"kind":"variable","label":"10/k6, max. 50 Ep (adattábla), 6/k6 (leírás)"},9,"érintés","szó, mozdulat","4 szegmens","maradandó",null,null,{"note":"KM ellenőrzése szükséges: az alapkönyv költségtáblája és a leírás eltér."}],
+  ["sebgyogyitas","Sebgyógyítás","Kódexfüggetlen",180,"személyre ható",6,{"kind":"perUnit","amount":10,"unit":"k6 gyógyítás","maxUnits":5},9,"érintés","szó, mozdulat","4 szegmens","maradandó",null,null,{"note":"A szabály szerint 10 Ep gyógyító kockánként, legfeljebb 50 Ep. Az esszenciapajzs blokkolhatja a hatást."}],
   ["sebokozas","Sebokozás","Kódexfüggetlen",180,"személyre ható",3,{"kind":"perUnit","amount":6,"unit":"k6 sebzés","maxUnits":10},9,"érintés","szó, mozdulat","3 szegmens","maradandó",null,null,{"note":"Érintéssel okoz sebeket anyagi testű élő célponton. Az esszenciapajzs megállíthatja a hatást."}],
   ["varazstargy-kotese","Varázstárgy kötése","Kódexfüggetlen",180,"speciális",1,{"kind":"fixed","amount":5},1000,"érintés","szó, mozdulat","1 perc","azonnali",null,null,null],
   ["mozdulatlansag","Mozdulatlanság","Kódexfüggetlen",180,"személyre ható",5,{"kind":"variable","label":"15 / 60 szegmens"},"12 (erősített varázslat esetén 25)","zóna","szó, mozdulat","5 szegmens","60 szegmens / 15 Ep",null,null,null],

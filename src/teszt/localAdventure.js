@@ -21,6 +21,8 @@ export function readAdventure(storage) {
       (value.trials === undefined || (Array.isArray(value.trials) && value.trials.every(entry =>
         typeof entry?.id === "string" && typeof entry.actor === "string" && typeof entry.name === "string" &&
         typeof entry.outcome === "string" && Number.isFinite(entry.target) && Number.isFinite(entry.roll)))) &&
+      (value.combatClock === undefined || ((value.combatClock?.id === null || typeof value.combatClock?.id === "string") &&
+        Number.isSafeInteger(value.combatClock?.at) && value.combatClock.at >= 0)) &&
       (value.currentSegment == null || (Number.isSafeInteger(value.currentSegment) && value.currentSegment > 0)) &&
       (value.segments === undefined || (Array.isArray(value.segments) && value.segments.every(entry =>
         typeof entry?.id === "string" && typeof entry.name === "string" && typeof entry.visible === "boolean" &&

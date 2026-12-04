@@ -12,6 +12,9 @@ import { codexEdition, editionArtwork } from "./codexEditions.js";
 import { adjudicateCast, canGrantFormula, catalog, castPreview, codexOrder, codexStatus, getRows, grantFormula,
   workshopForms, requestFormula, resolveCast } from "./workshop.js";
 import PathWorkspace from "./PathWorkspace.jsx";
+import { maxHealth } from "../eletero.js";
+import { readFight } from "../harc/fight.js";
+import { hasteAt } from "../harc/effects.js";
 import { SpellDetails } from "../Magia.jsx";
 import { freeEnergyStatus, freeMagicTrial, wildEnergyStatus, spellCost } from "../magiaSzabalyok.js";
 import book from "./independent-assets/open-grimoire.webp";
@@ -90,9 +93,12 @@ function Outcome({ record }) {
   </p>;
 }
 
-function Casting({ character, magic, spell, form, km, update, editionRules }) {
+function Casting({ character, magic, spell, form, km, update, editionRules, combatClock }) {
+  const healer=spell.id==="official:sebgyogyitas", haste=spell.id==="official:gyorsitas";
+  const linkedSpell=healer||haste;
   const reservation = magic.acquisitions.find(entry => entry.form === "sacred" && entry.spellId === spell.id);
   const [values, setValues] = useState({ units: reservation?.units ?? "",
+    selfEffect: true, healedDice:"", shieldPassed:false,
     target: reservation?.target ? (reservation.target.self ? "self" : "other") : "",
     kg: reservation?.target?.kg ?? "", approvedEp: reservation?.parameters?.approvedEp ?? "",
     approvedDifficulty: reservation?.parameters?.approvedDifficulty ?? "", reference: reservation?.parameters?.referenceSpellId ?? "",
@@ -121,6 +127,11 @@ function Casting({ character, magic, spell, form, km, update, editionRules }) {
   const confirm = key => ({ checked: values[key], onChange: event => setValues({ ...values, [key]: event.target.checked }) });
 
   function submit(roll, manual = false, auto = false) {
+    const healingDice = healer && values.shieldPassed && values.units ? readDamageDice(values.healedDice, Number(values.units)) : null;
+    if (healer && values.selfEffect && values.shieldPassed && !healingDice) {
+      setError("A gyógyításhoz add meg a befizetett k6-ok eredményét.");
+      return;
+    }
     if (lock.current || pending || requesting || (editionRules && values.damage.trim() && !damageDice)) return;
     lock.current = true;
     const id = crypto.randomUUID();
@@ -130,7 +141,15 @@ function Casting({ character, magic, spell, form, km, update, editionRules }) {
     const fpDice = !manual && typeof fpd === "object"
       ? Array.from({ length: fpd.count }, () => Math.floor(Math.random() * fpd.sides) + 1) : undefined;
     const attempt = { id, roll, manual, embeddedRoll, fpDice, recordedAt: new Date().toISOString() };
-    const next = update((previous, current) => resolveCast(current, previous, spell, form, context, attempt));
+    const next = update((previous, current) => {
+      const result = resolveCast(current, previous, spell, form, context, attempt);
+      if (!linkedSpell || !values.selfEffect || result === previous) return result;
+      const last = result.castingLog?.at(-1);
+      if (last?.id !== id) return result;
+      const combatEffect = { spell:spell.id, target:"self", clock:combatClock?.id ? combatClock : null,
+        ...(healingDice && {heal:healingDice.reduce((sum,n)=>sum+n,0)}) };
+      return { ...result, castingLog:[...result.castingLog.slice(0,-1),{...last,combatEffect}] };
+    });
     if (next) {
       setAttempt(id);
       setError("");
@@ -178,6 +197,19 @@ function Casting({ character, magic, spell, form, km, update, editionRules }) {
         <label>KM által jóváhagyott nehézség<input type="number" min="1" max="12" {...field("approvedDifficulty")} /></label>}
       </>}
     </div>
+    {linkedSpell && !requesting && <div className="mw-parameters" aria-label="Mágia és Harc összekötése">
+      <label>Célpont rögzítése<select value={values.selfEffect?"self":"manual"} onChange={event=>setValues({...values,selfEffect:event.target.value==="self"})}>
+        <option value="self">Önmaga · automatikus rögzítés</option><option value="manual">Kézi elszámolás · nem módosítja a karaktert</option>
+      </select></label>
+      {combatClock?.id && <p>Kezdés: {combatClock.at}. szegmens · Sikeres létrejövés: {combatClock.at+(healer?4:2)}. szegmens.</p>}
+      {haste && !combatClock?.id && <p>Indíts helyi jelenetet a Harc fülön az időzített hatás rögzítéséhez.</p>}
+      {healer && values.selfEffect && <>
+        <label className="mw-check"><input type="checkbox" {...confirm("shieldPassed")} /> Az esszenciapajzs nem akadályozta a gyógyítást</label>
+        {values.shieldPassed && <label>Gyógyító k6-ok (szóközzel)<input inputMode="text" {...field("healedDice")} /></label>}
+        {values.shieldPassed && Number.isSafeInteger(Number(values.units)) && Number(values.units)>=1 && Number(values.units)<=5 &&
+          <button type="button" onClick={()=>setValues({...values,healedDice:Array.from({length:Number(values.units)},()=>1+Math.floor(Math.random()*6)).join(" ")})}>Gyógyító k6-ok dobása</button>}
+      </>}
+    </div>}
     <p className="mw-trial-stats">Ep-igény <strong>{preview.ep ?? "—"}</strong> · Nehézség <strong>{preview.difficulty ?? "—"}</strong> · Célszám <strong>{preview.target ?? "—"}</strong></p>
     {preview.edition && <dl className="mw-edition-quote">
       {[["Hatóidő", preview.edition.duration], ["Erő", preview.edition.power],
@@ -233,7 +265,7 @@ function sacredStatus(access) {
   return access.recorded ? "Kikért varázslat" : "Kikérhető varázslat";
 }
 
-function SpellCard({ row, character, magic, form, km, creation, update, editionRules }) {
+function SpellCard({ row, character, magic, form, km, creation, update, editionRules, combatClock }) {
   const { spell, access } = row;
   const [casting, setCasting] = useState(false);
   const preview = castPreview(character, magic, spell, form, { testAccess: !creation });
@@ -254,7 +286,7 @@ function SpellCard({ row, character, magic, form, km, creation, update, editionR
           : <span>Elsajátítás szükséges</span>}
       <span>Smaragd Tábla<br /><strong>{preview.target == null ? "Paraméterfüggő" : `${preview.target}% sikeresély`}</strong></span>
     </div>
-    {casting && <Casting {...{ character, magic, spell, form, km, update, editionRules }} />}
+    {casting && <Casting {...{ character, magic, spell, form, km, update, editionRules, combatClock }} />}
     {[
       ["Dobás és sikeresély", `Smaragd Tábla · ${preview.level}. szint · célszám: ${preview.target ?? "paraméterfüggő"}`],
       ["Komponensek", spell.components ?? "—"],
@@ -266,7 +298,7 @@ function SpellCard({ row, character, magic, form, km, creation, update, editionR
   </div>;
 }
 
-export default function MagicWorkshop({ character, codex: selectedCodex = codexOrder[0], onCodex, km = false, editing = false, creation = false, onUpdate, onResources }) {
+export default function MagicWorkshop({ character, combatClock, codex: selectedCodex = codexOrder[0], onCodex, km = false, editing = false, creation = false, onUpdate, onResources }) {
   const magic = { castingLog: [], ...readMagic(character) };
   const paths = workshopForms(character, magic);
   const [choice, setForm] = useState(null);
@@ -443,7 +475,7 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
       renderCasting={(formula, access) => {
         const spell = catalog.find(item => item.id === formula.id) ?? formula;
         return <SpellCard editionRules={!airView} key={spell.id + form} row={{ spell, access, understood: access.recorded || access.temporary }}
-          {...{ character, magic, form, km, creation, update }} />;
+          {...{ character, magic, form, km, creation, update, combatClock }} />;
       }} /> : <div className="mw-catalog-layout">
     <div className="mw-catalog-index" data-scroll-catalog={!ownView}>
     <div className="mw-columns" aria-hidden="true"><span>Varázslat</span><span>Nehézség</span><span>Ep-igény</span><span /></div>
@@ -466,12 +498,16 @@ export default function MagicWorkshop({ character, codex: selectedCodex = codexO
     </div>
     {selectedRow && <div className="mw-selected-detail" id="mw-selected-spell">
       {!bookPath ? <SpellDetails key={selectedRow.spell.id + form} spell={selectedRow.spell}
-        {...{ character, magic, form }} gm={km} editing={false} /> : <SpellCard key={`${selectedRow.spell.id}:${form}`} row={selectedRow} {...{ character, magic, form, km, creation, update }} />}
+        {...{ character, magic, form }} gm={km} editing={false} /> : <SpellCard key={`${selectedRow.spell.id}:${form}`} row={selectedRow} {...{ character, magic, form, km, creation, update, combatClock }} />}
     </div>}
     </div>}
     {form === "free" && resourceEditor && <section className="mw-free-resources" aria-label="Mágiaerőforrások">
       <h3>Mágiaerőforrások</h3>{resourceEditor}
     </section>}
+    {!creation && combatClock && <p className="mw-muted" aria-label="Közös életerő">
+      Életerő: {character.currentFp ?? maxHealth(character)} / {maxHealth(character)} ÉP
+      {hasteAt(readFight(character,combatClock),combatClock.at)>0 && " · Gyorsítás aktív"}
+    </p>}
     <details className="mw-history" id="magiaelozmenyek">
       <summary>Mágiaelőzmények ({magic.castingLog.length})</summary>
       {[...magic.castingLog].reverse().map(record => <article key={record.id}>

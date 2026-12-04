@@ -7,7 +7,7 @@ import { pageAncestryTheme, portraitUrl } from "../teszt/ancestryTheme.js";
 import "./general-page.css";
 
 const missing = "—";
-const navigationIcons = { details: UserRound, skills: Swords, magic: BookOpen, equipment: Backpack, chat: MessageCircle, home: House, settings: Settings };
+const navigationIcons = { details: UserRound, skills: Swords, magic: BookOpen, equipment: Backpack, harc: Swords, chat: MessageCircle, home: House, settings: Settings };
 
 export function IllustratedHeader({ character, creation, actions, onChat, onSettings, onLibrary, unread, subtitle = "Általános", title = creation ? "Karakteralkotás" : "Karakterlap", showTools = true }) {
   const { race, subrace, gender, age, name } = character;
@@ -90,7 +90,7 @@ function GeneralNavigation({ links, creation = false, label = creation ? "A kara
   return <nav className="general-navigation" aria-label={label}>
     {links.map(({ id, label: linkLabel, current, onClick }) => {
       const Icon = navigationIcons[id];
-      return <button key={id} type="button" aria-current={!creation && current ? "page" : undefined}
+      return <button key={id} data-sheet-tab={id} type="button" aria-current={!creation && current ? "page" : undefined}
         aria-pressed={creation ? current : undefined} onClick={onClick}><Icon /><span>{linkLabel}</span></button>;
     })}
   </nav>;

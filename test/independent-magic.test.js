@@ -13,7 +13,10 @@ test("book-verified variable costs use spell-specific units and bounds", () => {
   assert.equal(cost("sebokozas", 0), null);
   assert.equal(cost("rosszakarat-joakarat", 2), 10);
   assert.equal(cost("remseges-allkapcsok", 3), 30);
-  assert.equal(cost("sebgyogyitas", 3), null);
+  // Alapkönyv 179. o.: a fejléc és a leírás is 10 Ep/k6; a 6 Ep a Sebokozásé.
+  assert.equal(cost("sebgyogyitas", 3), 30);
+  assert.equal(cost("sebgyogyitas", 5), 50);
+  assert.equal(cost("sebgyogyitas", 6), null);
 });
 
 test("manual effect dice require exactly the approved number of valid d6 faces", async () => {

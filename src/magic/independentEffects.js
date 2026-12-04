@@ -1,7 +1,7 @@
 // Paraphrases of the 31 spell entries in the core book, pp. 180–185.
 export const effects = {
   "emlekezeterosites": "A megérintett személy egy konkrét, ismert hiányzó emléket idézhet fel 25–50% eséllyel. Elfelejtett formulát és általános emlékezetkiesést nem állít helyre. Az Ep és az esély pontos megfeleltetését a könyv nem adja meg.",
-  "sebgyogyitas": "Az érintett, anyagi testű élőlény sebeit a k6-ok összege szerint gyógyítja, ha a pajzs átengedi. Élőholtra és betegségre hatástalan, a fájdalom fokozatosan múlik. A fejléc és a leírás költsége eltér.",
+  "sebgyogyitas": "Az érintett, anyagi testű élőlény sebeit a k6-ok összege szerint gyógyítja, ha a pajzs átengedi. Élőholtra és betegségre hatástalan, a fájdalom fokozatosan múlik. Az alapkönyvben 10 Ep jut egy k6-ra, legfeljebb öt kockára.",
   "sebokozas": "A megérintett, anyagi testű élőlényt a k6-ok összegének megfelelő seb éri, ha a pajzs nem véd. Élőholtra nincs hatása és betegséget nem okoz. A seb normálisan gyógyítható.",
   "varazstargy-kotese": "A tulajdonos kezében tartja a tárgyat, a varázsló egyszerre érinti mindkettőt. Így a varázstárgy a tulajdonoshoz köthető. A tárgy megkötésének és terhelésének feltételeit a Tárgyak mágiája szerint kell ellenőrizni.",
   "mozdulatlansag": "Egy humanoid testét mozdulatlanná teszi. Az érzékelés, légzés és gondolkodás megmarad. Állat, növény és élőholt nem érintett. Minden további 15 Ep újabb 60 szegmenst ad.",

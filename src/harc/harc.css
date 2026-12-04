@@ -1,0 +1,43 @@
+.fight-workspace{display:grid;gap:.7rem;max-width:62rem;margin:.5rem auto 1rem;min-width:0}
+.fight-card{padding:clamp(.65rem,2.4vw,1.2rem);min-width:0}
+.fight-card h2{margin:0 0 .45rem;color:#ffe4ad;line-height:1.13}
+.fight-card h2 svg{vertical-align:-.12em;color:#e6ae58}
+.fight-card p{margin:.5rem 0}
+.fight-card .general-wounds ol{margin:.3rem 0}
+.fight-row,.fight-options{display:flex;flex-wrap:wrap;align-items:end;gap:.45rem;margin-top:.5rem}
+.fight-row>label{flex:1 1 9rem;min-width:0}.fight-row>button{flex:0 1 auto}
+.fight-row>output{padding:.35rem .55rem;color:#f8cb74;font-weight:700}
+.fight-form{display:grid;gap:.5rem;margin-top:.55rem}
+.fight-card label:not(.fight-check){display:grid;gap:.2rem;color:#f4dfb6;font-size:.95rem}
+.fight-card .fight-check{display:flex;align-items:center;gap:.45rem;min-height:2rem;color:#eadac0}
+.fight-card input[type=checkbox]{width:1.05rem;height:1.05rem;accent-color:#c78435;flex-shrink:0}
+.fight-card :is(input:not([type=checkbox]),select){width:100%;min-width:0;max-width:100%;padding:.4rem;border:1px solid #977545;border-radius:4px;background:#0a131d;color:#fff4d8;font:inherit}
+.fight-card button:not(.general-minus,.general-plus){border:1px solid #af8347;background:linear-gradient(#402b18,#1a1210);padding:.38rem .55rem;color:#fff0c8;border-radius:4px;line-height:1.13;min-height:2.55rem;font:inherit}
+.fight-card button[aria-pressed=true]:not(.general-minus,.general-plus){background:#6a3219;outline:1px solid #f5bf64}
+.fight-card button:disabled{opacity:.52}
+.fight-note{color:#d8b990;font-size:.88rem}
+.fight-card details{border-top:1px solid #75542d;margin-top:.65rem;padding-top:.45rem}
+.fight-card summary{cursor:pointer;color:#f8d59a}
+.fight-timeline{overflow-x:auto;background:#0a141f;border:1px solid #795b33;border-radius:5px;padding:.2rem}
+.fight-track{min-width:max(100%,calc(var(--cells) * 2.45rem));display:grid;grid-template-columns:repeat(var(--cells),minmax(2.45rem,1fr));align-items:end}
+.fight-tick{text-align:center;color:#e8c994;min-height:3.5rem;display:grid;align-content:end;border-bottom:1px solid #cea45e}
+.fight-tick[data-now=true]{background:#8c4e2638;color:#ffe3a2}
+.fight-tick strong{border-top:2px solid #aa8748;padding:.35rem 0 .2rem}
+.fight-tick strong[aria-current=step]{border-top-color:#ffd479}
+.fight-badges{min-height:1.7rem;display:flex;justify-content:center;align-content:end;flex-wrap:wrap;gap:.15rem}
+.fight-badge{display:inline-grid;place-items:center;min-width:1.28rem;height:1.28rem;border:1px solid #e8ba65;border-radius:50%;font-weight:700;margin-bottom:.06rem}
+.fight-badge[data-pending=true]{border-style:dashed;opacity:.7}.fight-badge[data-own=true]{color:#ffdc91}.fight-effect{color:#bd9dff;border-color:#a080ea}
+.fight-plans{list-style:none;padding:0;margin:.45rem 0;display:grid;gap:.2rem}
+.fight-plans li{display:flex;justify-content:space-between;gap:.4rem;line-height:1.2;padding:.2rem .35rem;border-left:2px solid #bf9a6299;background:#1230}
+.fight-plans small{white-space:nowrap;color:#e5c992}
+.fight-armor-diagram{position:relative;min-height:20rem;max-width:38rem;margin:.8rem auto 0;background:radial-gradient(ellipse,#16354b,#0b1722 69%);border:1px solid #76562e;border-radius:.3rem}
+.fight-armor-diagram svg{width:100%;height:100%;position:absolute;inset:0}
+.fight-armor-diagram svg g:not([fill]){fill:#c89e61;stroke:#aa8748;stroke-width:.35}.fight-armor-diagram svg g:not([fill]) path{fill:none}
+.fight-armor-diagram svg g.focus{fill:#fff0ad;stroke:#ffe09a;stroke-width:.65}
+.fight-card .fight-armor-diagram button{position:absolute;transform:translateY(-50%);width:29%;font-size:clamp(.68rem,2.5vw,.9rem);min-height:1.9rem;overflow-wrap:anywhere;padding:.2rem .14rem}
+.fight-armor-diagram button.left{left:1%}.fight-armor-diagram button.right{right:1%}.fight-armor-diagram b{color:#ffd47d}
+.fight-zones-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.3rem}
+@media(max-width:420px){.general-navigation:has(button[data-sheet-tab=harc]) button{padding-inline:.05rem!important;font-size:clamp(.55rem,2.38vw,.68rem)!important}
+.fight-workspace .general-health-top{gap:.15rem;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1.1fr) auto}
+.fight-workspace .general-health-top button{min-width:36px}.fight-workspace .general-health-top h2{font-size:.88rem}
+.fight-workspace .general-health-top output{font-size:.85rem}}
